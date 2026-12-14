@@ -318,11 +318,14 @@ const isGV=()=>D&&D.me.role==='gv';
 const C=()=>D.cfg;
 const ROLES={gv:'Giáo viên chủ nhiệm',lt:'Lớp trưởng',bt:'Bí thư',lpht:'Lớp phó học tập',tt:'Tổ trưởng',cb:'Cán bộ lớp',hs:'Học sinh'};
 const isHS=()=>D&&D.me.role==='hs';
-const roleName=(r,to)=>(ROLES[r]||'Cán bộ lớp')+(r==='tt'&&to?' tổ '+to:'');
+const rn=r=>ROLES[r]||(D&&D.me.role===r&&D.me.rten)||(D&&D.cfg&&D.cfg.roles&&D.cfg.roles[r]&&D.cfg.roles[r].ten)||'Cán bộ lớp';
+const needTo=r=>{if(D&&D.me.role===r&&!isGV()&&D.me.perm&&'to' in D.me.perm)return!!D.me.perm.to;const p=D&&D.cfg&&D.cfg.roles&&D.cfg.roles[r];return p&&'to' in p?!!p.to:r==='tt'};
+const rdays=()=>{const d=PM().days;return d==null||d===''?C().days:+d};
+const roleName=(r,to)=>rn(r)+(needTo(r)&&to?' tổ '+to:'');
 const PM=()=>D.me.perm||{g:['*'],xem:'tuan',sua:false};
 const canG=g=>isGV()||(PM().g||[]).some(x=>x==='*'||x===g);
-const canMod=e=>isGV()||(e.byu===D.me.u&&ymd(new Date(e.t))===TODAY)||(!!PM().sua&&!e.gv&&e.d>=addD(TODAY,-C().days));
-const cbTypes=()=>isGV()?['week','month','hk1','hk2','year']:({thang:['week','month'],tuan:['week'],to:['week'],khong:[]})[PM().xem]||['week'];
+const canMod=e=>isGV()||(e.byu===D.me.u&&ymd(new Date(e.t))===TODAY)||(!!PM().sua&&!e.gv&&e.d>=addD(TODAY,-rdays()));
+const cbTypes=()=>isGV()?['week','month','hk1','hk2','year']:({hk:['week','month','hk1','hk2'],thang:['week','month'],tuan:['week'],to:['week'],khong:[]})[PM().xem]||['week'];
 
 /* ---------- tính điểm ---------- */
 const tenKey=n=>{const w=n.trim().split(/\s+/);return w[w.length-1]+' '+w.slice(0,-1).join(' ')};
@@ -387,7 +390,7 @@ function vGhi(){
  const st=roster(),N=stt(),dE=D.entries.filter(e=>e.d===day),tod={};dE.forEach(e=>tod[e.s]=(tod[e.s]||0)+e.p);
  const [wa,wb]=weekRange(day),wk=sumBy(ents(wa,wb)),ql=fold(q.trim());
  if(!st.length)return emptyBox('hs','Sổ chưa có học sinh',isGV()?'Dán danh sách lớp một lần là dùng được ngay. Có thể sao chép cả cột họ tên từ Excel.':'Giáo viên chủ nhiệm chưa nhập danh sách lớp.',isGV()?'<button class="btn pri" data-go="hs">Thêm danh sách lớp</button>':'');
- const minD=isGV()?'':addD(TODAY,-C().days),cats=D.cats.filter(c=>canG(c.g)),dis=sel.size?'':'disabled',groups=[...new Set(cats.map(c=>c.g))];
+ const minD=isGV()?'':addD(TODAY,-rdays()),cats=D.cats.filter(c=>canG(c.g)),dis=sel.size?'':'disabled',groups=[...new Set(cats.map(c=>c.g))];
  const chip=c=>`<button class="chip ${c.p<0?'v':'b'}" data-c="${esc(c.id)}" ${dis}>${esc(c.n)}<b>${sg(c.p)}</b></button>`;
  const sn=[...sel].map(SN);
  const tm=dE.filter(e=>e.p<0),tp=dE.filter(e=>e.p>0);
@@ -401,13 +404,13 @@ function vGhi(){
  <aside class="panel ${sel.size?'':'idle'}">
   <div class="ph"><h3>${sel.size?`Đã chọn ${sel.size} học sinh`:'Chọn học sinh'}</h3>${sel.size?'<button class="btn sm" data-clear>Bỏ chọn</button>':''}</div>
   <div class="hint">${sel.size?esc(sn.slice(0,4).join(', '))+(sn.length>4?` và ${sn.length-4} bạn khác`:''):'Chạm vào một hoặc nhiều tên, rồi chạm vào nội dung bên dưới để ghi cho cả nhóm.'}</div>
-  ${isGV()?'':`<div class="rolebox"><span>Bạn là <b>${esc(roleName(D.me.role,D.me.to))}</b>${D.me.role==='tt'?', chỉ ghi cho học sinh tổ mình':''}. Được ghi: ${esc((PM().g||[]).includes('*')?'tất cả các mục':(PM().g||[]).join(', ')||'chưa được giao mục nào')}.${PM().sua?' Được sửa, xoá ghi nhận của các bạn khác trong '+C().days+' ngày gần nhất.':' Sửa, xoá được ghi nhận của mình trong ngày.'}</span></div>`}
+  ${isGV()?'':`<div class="rolebox"><span>Bạn là <b>${esc(roleName(D.me.role,D.me.to))}</b>${needTo(D.me.role)?', chỉ ghi cho học sinh tổ mình':''}. Được ghi: ${esc((PM().g||[]).includes('*')?'tất cả các mục':(PM().g||[]).join(', ')||'chưa được giao mục nào')}.${PM().sua?' Được sửa, xoá ghi nhận của các bạn khác trong '+rdays()+' ngày gần nhất.':' Sửa, xoá được ghi nhận của mình trong ngày.'}</span></div>`}
   <input type="text" id="note" placeholder="Ghi chú (không bắt buộc)" value="${esc(note)}" style="width:100%;margin-top:10px" maxlength="200">
   <input type="search" id="cq" placeholder="Tìm nhanh lỗi, ví dụ: muộn, dép, điện thoại" style="width:100%;margin-top:8px">
   ${!cats.length?'<p class="hint">Vai trò của bạn chưa được giao mục nào để ghi. Hãy báo giáo viên chủ nhiệm.</p>':''}${groups.map(g=>`<div class="cg"><h3>${esc(g)}</h3><div class="chips">${cats.filter(c=>c.g===g).map(chip).join('')}</div></div>`).join('')}
  </aside></div>`}
 function bGhi(M){
- const minD=isGV()?'':addD(TODAY,-C().days),fix=d=>!isGV()&&(d<minD||d>TODAY)?TODAY:d;
+ const minD=isGV()?'':addD(TODAY,-rdays()),fix=d=>!isGV()&&(d<minD||d>TODAY)?TODAY:d;
  M.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{const n=+b.dataset.d;day=fix(n?addD(day,n):TODAY);render()});
  const dp=M.querySelector('#dp');dp&&(dp.onchange=()=>{if(dp.value){day=fix(dp.value);render()}});
  const qi=M.querySelector('#q');qi&&(qi.oninput=()=>{q=qi.value;const p=qi.selectionStart;render();const n=$('#q');n.focus();n.setSelectionRange(p,p)});
@@ -575,12 +578,14 @@ const RULES=[
  ['Hoạt động phong trào',[['Nộp bài viết chậm, muộn',-5],['Không tham gia bài thi online',-5],['Không tham gia bài viết',-10]]],
  ['Bảo vệ tài sản chung',[['Ngồi lên bàn, dẫm chân lên ghế, lên tường',-5],['Viết, vẽ lên bàn ghế, lên tường',-10],['Làm hỏng cơ sở vật chất, bồn hoa cây cảnh',-20]]],
  ['Vệ sinh',[['Không giặt / giặt giẻ lau bẩn, muộn',-2],['Trực nhật bẩn, đổ rác sai nơi quy định',-5],['Vứt rác bừa bãi, mang đồ ăn uống vào trường',-5],['Không trực nhật (mỗi buổi, ghi cho cả tổ trực)',-10],['Phóng uế bừa bãi',-20]]]];
-const RK=['lt','bt','lpht','tt','cb'];
-function roleCard(r,p){const gs=[...new Set(D.cats.map(x=>x.g))],all=(p.g||[]).includes('*'),xo=r==='tt'?[['to','Tổng kết tuần của tổ'],['khong','Không xem']]:[['tuan','Tổng kết tuần'],['thang','Tuần và tháng'],['khong','Không xem']];
- return`<div class="role" data-role="${r}"><h3>${ROLES[r]}${r==='cb'?' <span class="hint">(tài khoản cũ chưa gán vai trò)</span>':''}</h3>
+const RKs=()=>['lt','bt','lpht','tt',...Object.keys(C().roles||{}).filter(k=>/^r_/.test(k)),'cb'];
+function roleCard(r,p){const cu=/^r_/.test(r);const gs=[...new Set(D.cats.map(x=>x.g))],all=(p.g||[]).includes('*'),xo=[['tuan','Xem tổng kết tuần'],['thang','Xem tuần và tháng'],['hk','Xem tuần, tháng, học kì'],['khong','Không xem tổng kết']],xv=p.xem==='to'?'tuan':p.xem,tov='to' in p?!!p.to:r==='tt';
+ return`<div class="role" data-role="${r}">${cu?`<div class="bar" style="margin:0 0 6px"><input type="text" data-ten value="${esc(p.ten||'')}" placeholder="Tên vai trò" maxlength="40" style="flex:1;min-width:180px;font-weight:600" aria-label="Tên vai trò"><button type="button" class="btn sm warn" data-delrole>Xoá vai trò</button></div>`:`<h3>${ROLES[r]}${r==='cb'?' <span class="hint">(tài khoản cũ chưa gán vai trò)</span>':''}</h3>`}
  <div class="ckl"><label><input type="checkbox" data-all ${all?'checked':''}> <b>Tất cả các mục</b></label>${gs.map(g=>`<label><input type="checkbox" data-g value="${esc(g)}" ${all||(p.g||[]).includes(g)?'checked':''} ${all?'disabled':''}> ${esc(g)}</label>`).join('')}</div>
- <div class="bar" style="margin:0"><select data-xem aria-label="Mức xem tổng kết">${xo.map(([v,l])=>`<option value="${v}" ${(p.xem===v||(r==='tt'&&v==='to'&&p.xem==='tuan'))?'selected':''}>${l}</option>`).join('')}</select>
- <label style="display:flex;gap:6px;align-items:center;font-size:14px"><input type="checkbox" data-sua ${p.sua?'checked':''}> Được sửa, xoá ghi nhận của người khác</label></div></div>`}
+ <div class="bar" style="margin:0"><select data-xem aria-label="Mức xem tổng kết">${xo.map(([v,l])=>`<option value="${v}" ${xv===v?'selected':''}>${l}</option>`).join('')}</select>
+ <label style="display:flex;gap:6px;align-items:center;font-size:14px"><input type="checkbox" data-sua ${p.sua?'checked':''}> Được sửa, xoá ghi nhận của người khác</label><label style="display:flex;gap:6px;align-items:center;font-size:14px"><input type="checkbox" data-rto ${tov?'checked':''}> Chỉ ghi, xem học sinh tổ mình</label></div>
+ <div class="bar" style="margin:8px 0 0"><label class="f" style="flex-direction:row;align-items:center;gap:8px">Ghi lùi tối đa<input type="number" data-rdays min="0" max="60" value="${p.days??''}" placeholder="${C().days}" style="width:80px"> ngày</label>
+ <label class="f" style="flex-direction:row;align-items:center;gap:8px">Giữ đăng nhập<input type="number" data-phien min="1" max="90" value="${p.phien??7}" style="width:80px"> ngày</label></div></div>`}
 let ci=0;const SCHOOL_CATS=RULES.flatMap(([g,l])=>l.map(([n,p])=>({id:'M'+(++ci),g,n,p})));
 const catRow=x=>`<div class="cat" data-id="${esc(x.id)}"><input type="text" list="gl" value="${esc(x.g)}" aria-label="Nhóm"><input type="text" value="${esc(x.n)}" aria-label="Nội dung"><input type="number" value="${x.p}" aria-label="Điểm" step="0.5"><button class="x" data-rc aria-label="Xoá dòng">×</button></div>`;
 function vCd(){const c=C();
@@ -591,9 +596,9 @@ function vCd(){const c=C();
  <label class="f">Điểm gốc mỗi tuần<input type="number" id="s-base" value="${c.base}"></label><label class="f">Điểm tối đa mỗi tuần (0 = không giới hạn)<input type="number" id="s-max" value="${c.max||0}"></label>
  <label class="f">Tốt từ<input type="number" id="s-t0" value="${c.t[0]}" step="0.5"></label><label class="f">Khá từ<input type="number" id="s-t1" value="${c.t[1]}" step="0.5"></label><label class="f">Đạt từ (dưới là Chưa đạt)<input type="number" id="s-t2" value="${c.t[2]}" step="0.5"></label>
  <label class="f">Lỗi bị trừ từ … điểm thì không xếp Tốt (0 = bỏ)<input type="number" id="s-hard" value="${c.hard||0}"></label></div></div>
- <div class="card"><h2 style="margin-top:0">Quyền của cán bộ lớp</h2><p class="hint" style="margin-top:0">Chọn nhóm mục mỗi vai trò được ghi, mức xem tổng kết và có được sửa, xoá ghi nhận của người khác không. Không cán bộ nào xem được xếp loại học kì và cả năm. Mọi thao tác đều được ghi ở thẻ Lịch sử.</p>
- <div class="form" style="margin-bottom:12px"><label class="f">Cán bộ được ghi lùi tối đa (ngày)<input type="number" id="s-days" value="${c.days}" min="0" max="60"></label></div>
- <div class="roles">${RK.map(r=>roleCard(r,(c.roles||{})[r]||{g:['*'],xem:'tuan',sua:false})).join('')}</div></div>
+ <div class="card"><h2 style="margin-top:0">Quyền của cán bộ lớp</h2><p class="hint" style="margin-top:0">Chỉ giáo viên chủ nhiệm thấy và đổi được phần này. Với mỗi vai trò: chọn nhóm mục được ghi, mức xem tổng kết, được sửa, xoá ghi nhận của người khác không, chỉ làm việc với tổ mình hay cả lớp, số ngày ghi lùi (để trống thì theo mức chung) và số ngày giữ đăng nhập. Xếp loại cả năm chỉ giáo viên chủ nhiệm xem. Mọi thay đổi đều được ghi ở thẻ Lịch sử.</p>
+ <div class="form" style="margin-bottom:12px"><label class="f">Mức chung: được ghi lùi tối đa (ngày)<input type="number" id="s-days" value="${c.days}" min="0" max="60"></label></div>
+ <div class="roles">${RKs().map(r=>roleCard(r,(c.roles||{})[r]||{g:['*'],xem:'tuan',sua:false})).join('')}</div><div class="bar" style="margin:12px 0 0"><button type="button" class="btn" id="addrole">+ Thêm vai trò</button><span class="hint">Ví dụ: Lớp phó lao động, Thủ quỹ. Thêm xong bấm Lưu cài đặt.</span></div></div>
  <div class="card"><h2 style="margin-top:0">Danh mục vi phạm và điểm cộng</h2><p class="hint">Điểm âm là vi phạm, điểm dương là điểm cộng; cột đầu là nhóm. Sửa danh mục không làm thay đổi các ghi nhận cũ.</p>
  <div class="bar"><button class="btn" id="school">Đặt lại theo quy định của trường 2026–2027</button></div>
  <datalist id="gl">${[...new Set(D.cats.map(x=>x.g))].map(g=>`<option value="${esc(g)}">`).join('')}</datalist><div class="cats" id="cats">${D.cats.map(catRow).join('')}</div>
@@ -602,14 +607,28 @@ function vCd(){const c=C();
 function bCd(M){
  const cats=M.querySelector('#cats');cats.onclick=e=>{const b=e.target.closest('[data-rc]');b&&b.parentElement.remove()};
  const addRow=p=>{cats.insertAdjacentHTML('beforeend',catRow({id:'C'+Date.now().toString(36),g:p<0?'Vi phạm khác':'Điểm cộng',n:'',p}));cats.lastElementChild.querySelectorAll('input')[1].focus()};
- M.querySelectorAll('[data-all]').forEach(a=>a.onchange=()=>a.closest('.role').querySelectorAll('[data-g]').forEach(x=>{x.disabled=a.checked;if(a.checked)x.checked=true}));
+ const RL_=M.querySelector('.roles');
+ RL_.addEventListener('change',e=>{const a=e.target.closest('[data-all]');if(a)a.closest('.role').querySelectorAll('[data-g]').forEach(x=>{x.disabled=a.checked;if(a.checked)x.checked=true})});
+ RL_.addEventListener('click',e=>{const b=e.target.closest('[data-delrole]');if(!b)return;const el=b.closest('.role'),k=el.dataset.role,used=(ACC||[]).filter(a=>a.role===k);
+  if(used.length){toast(`Còn ${used.length} tài khoản dùng vai trò này (${used.map(a=>a.name).join(', ')}). Hãy đổi vai trò cho các em trước`);return}
+  if(!b.dataset.ok){b.dataset.ok=1;b.textContent='Bấm lần nữa để xoá';return}el.remove();toast('Đã bỏ vai trò. Bấm Lưu cài đặt để áp dụng')});
+ M.querySelector('#addrole').onclick=()=>{const src=[...RL_.querySelectorAll('[data-role]')].map(el=>[el.dataset.role,el.querySelector('[data-ten]')?.value||ROLES[el.dataset.role]]);
+  modal(`<h3>Thêm vai trò</h3><label class="f">Tên vai trò<input type="text" id="nr-ten" placeholder="Lớp phó lao động" maxlength="40" style="width:100%"></label>
+  <label class="f" style="margin-top:10px">Quyền ban đầu<select id="nr-src" style="width:100%"><option value="">Chưa được ghi mục nào (tự chọn sau)</option>${src.map(([k,t])=>`<option value="${k}">Chép quyền của ${esc(t)}</option>`).join('')}</select></label>
+  <div class="bar" style="margin-top:12px"><button class="btn pri" id="nr-ok">Thêm</button></div>`,ov=>{ov.querySelector('#nr-ten').focus();ov.querySelector('#nr-ok').onclick=()=>{
+   const ten=ov.querySelector('#nr-ten').value.trim().replace(/\s+/g,' ');if(!ten){toast('Hãy đặt tên vai trò');return}
+   const sk=ov.querySelector('#nr-src').value,se=sk&&RL_.querySelector(`[data-role="${sk}"]`);
+   const p=se?{ten,g:se.querySelector('[data-all]').checked?['*']:[...se.querySelectorAll('[data-g]:checked')].map(x=>x.value),xem:se.querySelector('[data-xem]').value==='to'?'tuan':se.querySelector('[data-xem]').value,sua:se.querySelector('[data-sua]').checked,to:se.querySelector('[data-rto]').checked,phien:+se.querySelector('[data-phien]').value||7,...(se.querySelector('[data-rdays]').value===''?{}:{days:+se.querySelector('[data-rdays]').value})}:{ten,g:[],xem:'tuan',sua:false,to:false,phien:7};
+   const k='r_'+Date.now().toString(36);const cb=RL_.querySelector('[data-role="cb"]');cb.insertAdjacentHTML('beforebegin',roleCard(k,p));$('#layer').innerHTML='';
+   RL_.querySelector(`[data-role="${k}"]`).scrollIntoView({block:'center'});toast('Đã thêm “'+ten+'”. Bấm Lưu cài đặt để áp dụng')}})};
  M.querySelector('#addv').onclick=()=>addRow(-2);M.querySelector('#addp').onclick=()=>addRow(1);
  M.querySelector('#school').onclick=()=>{cats.innerHTML=SCHOOL_CATS.map(catRow).join('');toast('Đã điền danh mục theo quy định của trường, bấm Lưu cài đặt để áp dụng')};
  const months=s=>[...new Set(s.split(/[^0-9]+/).map(Number).filter(m=>m>=1&&m<=12))];
  M.querySelector('#savecfg').onclick=async e=>{const v=id=>M.querySelector('#s-'+id).value,n=id=>+v(id);
-  const cfg={cls:v('cls').trim()||'Lớp chủ nhiệm',sy:n('sy')||C().sy,base:n('base'),max:n('max')||0,hard:n('hard')||0,t:[n('t0'),n('t1'),n('t2')],hk1:months(v('hk1')),hk2:months(v('hk2')),days:Math.max(0,n('days')),roles:Object.fromEntries([...M.querySelectorAll('[data-role]')].map(el=>[el.dataset.role,{g:el.querySelector('[data-all]').checked?['*']:[...el.querySelectorAll('[data-g]:checked')].map(x=>x.value),xem:el.querySelector('[data-xem]').value,sua:el.querySelector('[data-sua]').checked}]))};
+  const cfg={cls:v('cls').trim()||'Lớp chủ nhiệm',sy:n('sy')||C().sy,base:n('base'),max:n('max')||0,hard:n('hard')||0,t:[n('t0'),n('t1'),n('t2')],hk1:months(v('hk1')),hk2:months(v('hk2')),days:Math.max(0,n('days')),roles:Object.fromEntries([...M.querySelectorAll('[data-role]')].map(el=>[el.dataset.role,{...(el.querySelector('[data-ten]')?{ten:el.querySelector('[data-ten]').value.trim()}:{}),to:el.querySelector('[data-rto]').checked,phien:Math.min(90,Math.max(1,+el.querySelector('[data-phien]').value||7)),...(el.querySelector('[data-rdays]').value===''?{}:{days:Math.min(60,Math.max(0,+el.querySelector('[data-rdays]').value))}),g:el.querySelector('[data-all]').checked?['*']:[...el.querySelectorAll('[data-g]:checked')].map(x=>x.value),xem:el.querySelector('[data-xem]').value,sua:el.querySelector('[data-sua]').checked}]))};
   const list=[...cats.children].map(r=>{const i=r.querySelectorAll('input');return{id:r.dataset.id,g:i[0].value.trim(),n:i[1].value.trim(),p:+i[2].value}}).filter(x=>x.n&&x.p);
   if(!cfg.hk1.length||!cfg.hk2.length){toast('Hãy nhập các tháng của mỗi học kì');return}
+  if(Object.values(cfg.roles).some(r=>'ten' in r&&!r.ten)){toast('Có vai trò chưa đặt tên');return}
   if(!list.length){toast('Danh mục đang trống');return}
   e.target.disabled=true;try{const r=await api('saveSettings',token,cfg,list);D.cfg=r.cfg;D.cats=r.cats;render();toast('Đã lưu cài đặt')}catch(err){toast(err.message);e.target.disabled=false}};
  M.querySelector('#bk').onclick=()=>{const N=stt();xlsx(`Sao lưu nề nếp ${C().cls} ${TODAY}`,[['Ghi nhận',[['Ngày','STT','Họ và tên','Nhóm','Nội dung','Điểm','Ghi chú','Người ghi'],...D.entries.slice().sort((a,b)=>a.d<b.d?-1:1).map(e=>[dmy(e.d),N[e.s]||'',SN(e.s),D.cats.find(c=>c.id===e.c)?.g||'',e.n,e.p,e.note,e.by])],[11,5,28,18,50,7,30,22]],['Học sinh',[['STT','Họ và tên','Nghỉ học'],...roster(true).map(s=>[N[s.id],s.name,s.off?'x':''])],[5,30,9]]]).catch(err=>toast(err.message))}}
@@ -620,7 +639,7 @@ function vAcc(){
  if(!ACC){api('listAccounts',token).then(a=>{ACC=a;render()}).catch(e=>toast(e.message));return'<div class="empty">Đang tải tài khoản…</div>'}
  return`<div class="card"><h2 style="margin-top:0">Cấp tài khoản cho cán bộ lớp</h2><p class="hint" style="margin-top:0">Chọn vai trò để quyết định em đó được ghi mục nào và xem gì (sửa quyền từng vai trò ở thẻ Cài đặt). Tổ trưởng cần điền số tổ. Muốn sửa tài khoản có sẵn, bấm Sửa ở bảng dưới; để trống PIN nếu không đổi.</p><div class="form">
  <label class="f">Tên đăng nhập (không dấu)<input type="text" id="au" placeholder="loptruong" autocapitalize="none"></label><label class="f">Họ tên (sửa được)<input type="text" id="an" placeholder="Nguyễn Văn An"></label>
- <label class="f">Vai trò<select id="ar">${RK.map(r=>`<option value="${r}">${ROLES[r]}</option>`).join('')}</select></label><label class="f">Tổ (chỉ với tổ trưởng)<input type="number" id="ato" min="1" max="20" placeholder="1"></label>
+ <label class="f">Vai trò<select id="ar">${RKs().map(r=>`<option value="${r}">${esc(rn(r))}</option>`).join('')}</select></label><label class="f">Tổ (với tổ trưởng, vai trò theo tổ)<input type="number" id="ato" min="1" max="20" placeholder="1"></label>
  <label class="f">Mã PIN (4–8 số)<input type="text" id="ap" inputmode="numeric"></label></div>
  <div class="bar" style="margin-top:10px"><button class="btn pri" id="asave">Lưu tài khoản</button><button class="btn" id="agen">Tạo PIN ngẫu nhiên</button></div></div>
  <h2>Các tài khoản</h2><div class="scroll"><table><thead><tr><th>Tên đăng nhập</th><th>Họ tên</th><th>Vai trò</th><th>Trạng thái</th><th></th></tr></thead><tbody>${ACC.map(a=>`<tr><td>${esc(a.u)}</td><td>${esc(a.name)}</td><td>${a.role==='gv'?'GVCN':esc(roleName(a.role,a.to))}</td><td>${a.on?'Đang dùng':'<span class="neg">Đã khoá</span>'}</td><td style="white-space:nowrap">${a.role==='gv'?`<button class="btn sm" data-rn="${esc(a.u)}">Đổi họ tên</button> `:`<button class="btn sm" data-edit="${esc(a.u)}">Sửa</button> `}<button class="btn sm" data-pin="${esc(a.u)}">Đổi PIN</button> ${a.u===D.me.u?'':`<button class="btn sm ${a.on?'warn':''}" data-tog="${esc(a.u)}">${a.on?'Khoá':'Mở khoá'}</button>`}</td></tr>`).join('')}</tbody></table></div>
@@ -629,13 +648,13 @@ function bAcc(M){if(!ACC)return;
  const gen=()=>String(Math.floor(100000+Math.random()*900000));
  M.querySelector('#agen').onclick=()=>{M.querySelector('#ap').value=gen()};
  const save=async a=>{try{ACC=await api('saveAccount',token,a);render();toast('Đã lưu tài khoản '+a.u+(a.pin?' · PIN '+a.pin:''))}catch(e){toast(e.message)}};
- M.querySelector('#asave').onclick=()=>{const r=M.querySelector('#ar').value,to=M.querySelector('#ato').value;if(r==='tt'&&!to){toast('Tổ trưởng cần có số tổ');return}
-  save({u:M.querySelector('#au').value,name:M.querySelector('#an').value.trim(),pin:M.querySelector('#ap').value.trim(),role:r,to:r==='tt'?to:0})};
+ M.querySelector('#asave').onclick=()=>{const r=M.querySelector('#ar').value,to=M.querySelector('#ato').value;if(needTo(r)&&!to){toast('Vai trò này cần có số tổ');return}
+  save({u:M.querySelector('#au').value,name:M.querySelector('#an').value.trim(),pin:M.querySelector('#ap').value.trim(),role:r,to:needTo(r)?to:0})};
  M.querySelectorAll('[data-rn]').forEach(b=>b.onclick=()=>{const a=ACC.find(x=>x.u===b.dataset.rn);
   modal(`<h3>Đổi họ tên</h3><label class="f">Họ và tên<input type="text" id="rnv" value="${esc(a.name)}" maxlength="80" style="width:100%"></label><p class="hint">Tên mới hiện ở các ghi nhận từ nay về sau. Ghi nhận cũ giữ tên lúc ghi.</p><div class="bar"><button class="btn pri" id="rnok">Lưu</button></div>`,ov=>{const i=ov.querySelector('#rnv');i.focus();i.select();
    ov.querySelector('#rnok').onclick=async e=>{const n=i.value.trim().replace(/\s+/g,' ');if(!n){toast('Họ tên không được để trống');return}e.target.disabled=true;
     try{ACC=await api('saveAccount',token,{u:a.u,name:n});$('#layer').innerHTML='';if(a.u===D.me.u)D.me.name=n;render();toast('Đã đổi họ tên thành '+n)}catch(err){e.target.disabled=false;toast(err.message)}}})});
- M.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>{const a=ACC.find(x=>x.u===b.dataset.edit);M.querySelector('#au').value=a.u;M.querySelector('#an').value=a.name;M.querySelector('#ar').value=RK.includes(a.role)?a.role:'cb';M.querySelector('#ato').value=a.to??'';M.querySelector('#ap').value='';M.querySelector('#au').scrollIntoView({block:'center'});M.querySelector('#an').focus()});
+ M.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>{const a=ACC.find(x=>x.u===b.dataset.edit);M.querySelector('#au').value=a.u;M.querySelector('#an').value=a.name;M.querySelector('#ar').value=RKs().includes(a.role)?a.role:'cb';M.querySelector('#ato').value=a.to??'';M.querySelector('#ap').value='';M.querySelector('#au').scrollIntoView({block:'center'});M.querySelector('#an').focus()});
  M.querySelectorAll('[data-pin]').forEach(b=>b.onclick=()=>{const u=b.dataset.pin,mine=u===D.me.u;
   modal(`<h3>Đổi mã PIN ${mine?'của bạn':'cho '+esc(u)}</h3><p class="hint" style="margin:0 0 6px">Tự gõ mã PIN mới (4–8 chữ số) hoặc bấm Tạo ngẫu nhiên.</p>
   <label class="f">Mã PIN mới<input type="text" id="np1" inputmode="numeric" maxlength="8" autocomplete="new-password" style="width:100%"></label>
@@ -664,7 +683,7 @@ function diffHtml(b,a){
   return`<table class="diff">${o.slice(0,60).map(([k,v])=>`<tr><td>${k}</td><td>${esc(v)}</td></tr>`).join('')}${o.length>60?`<tr><td></td><td>… và ${o.length-60} thay đổi khác</td></tr>`:''}</table>`}
  const ks=[...new Set([...Object.keys(b||{}),...Object.keys(a||{})])].filter(k=>!(b&&a)||JSON.stringify(b[k])!==JSON.stringify(a[k])||Object.keys(b).length<=8);
  const RN=k=>({cls:'Tên lớp',sy:'Năm học',base:'Điểm gốc',max:'Điểm tối đa',hard:'Lỗi nặng',t:'Mức xếp loại',hk1:'Tháng HK I',hk2:'Tháng HK II',days:'Ngày ghi lùi',roles:'Quyền vai trò'})[k]||k;
- const val=(k,v)=>k==='Vai trò'&&ROLES[v]?ROLES[v]:k==='roles'&&v?Object.entries(v).map(([r,p])=>`${ROLES[r]||r}: ${(p.g||[]).includes('*')?'tất cả':(p.g||[]).join(', ')}; xem ${p.xem}${p.sua?'; sửa của người khác':''}`).join(' | '):fv(v);
+ const val=(k,v)=>k==='Vai trò'&&v?rn(v):k==='roles'&&v?Object.entries(v).map(([r,p])=>`${p.ten||rn(r)}: ${(p.g||[]).includes('*')?'tất cả':(p.g||[]).join(', ')}; xem ${p.xem}${p.sua?'; sửa của người khác':''}`).join(' | '):fv(v);
  return`<table class="diff"><tr><td></td><td><b>Trước</b></td><td><b>Sau</b></td></tr>${ks.map(k=>{const x=b?.[k],y=a?.[k],ch=b&&a&&JSON.stringify(x)!==JSON.stringify(y);return`<tr class="${ch?'chg':''}"><td>${esc(RN(k))}</td><td>${b?esc(val(k,x)):'—'}</td><td>${a?esc(val(k,y)):'—'}</td></tr>`}).join('')}</table>`}
 function vLv(){
  AF=AF||{from:addD(TODAY,-7),to:TODAY,u:'',act:''};
@@ -675,7 +694,7 @@ function vLv(){
  <label class="f">Người thực hiện<select id="lf-u"><option value="">Tất cả</option>${ppl.map(a=>`<option value="${esc(a.u)}" ${AF.u===a.u?'selected':''}>${esc(a.name)} (${esc(a.role==='gv'?'GVCN':roleName(a.role,a.to))})</option>`).join('')}</select></label>
  <label class="f">Thao tác<select id="lf-act"><option value="">Tất cả</option>${ACTS.map(x=>`<option ${AF.act===x?'selected':''}>${x}</option>`).join('')}</select></label></div>
  <div class="bar" style="margin-top:10px"><button class="btn" id="lf-x">${ico('dl')}Xuất Excel</button><span class="hint">${AUD.length} lượt${AUD.length>=500?' (hiện 500 lượt mới nhất, hãy thu hẹp ngày)':''}</span></div></div>
- ${AUD.length?`<ul class="log">${AUD.map(x=>`<li style="align-items:flex-start"><span><span class="act ${actCls(x.action)}">${esc(x.action)}</span> <b>${esc(x.name||x.u||'')}</b> <span class="hint">${x.role?esc(x.role==='gv'?'GVCN':ROLES[x.role]||x.role):''}</span>
+ ${AUD.length?`<ul class="log">${AUD.map(x=>`<li style="align-items:flex-start"><span><span class="act ${actCls(x.action)}">${esc(x.action)}</span> <b>${esc(x.name||x.u||'')}</b> <span class="hint">${x.role?esc(x.role==='gv'?'GVCN':rn(x.role)):''}</span>
  ${x.target?`<br>${esc(x.target)}`:''}${x.info?` · <span class="hint">${esc(x.info)}</span>`:''}<br><span class="by">${hm(x.t)}</span>
  ${x.before||x.after?`<details class="more"><summary>Xem trước và sau</summary>${diffHtml(x.before,x.after)}</details>`:''}</span></li>`).join('')}</ul>`:'<div class="card empty" style="padding:22px"><p style="margin:0">Không có thao tác nào trong khoảng này.</p></div>'}
  <p class="hint">Nhật kí này chỉ giáo viên chủ nhiệm xem được. Không ai sửa hay xoá được, kể cả giáo viên chủ nhiệm.</p>`}
@@ -683,7 +702,7 @@ function bLv(M){if(!AUD)return;
  const set=(k,v)=>{AF[k]=v;AUD=null;render()};
  M.querySelector('#lf-from').onchange=e=>set('from',e.target.value);M.querySelector('#lf-to').onchange=e=>set('to',e.target.value);
  M.querySelector('#lf-u').onchange=e=>set('u',e.target.value);M.querySelector('#lf-act').onchange=e=>set('act',e.target.value);
- M.querySelector('#lf-x').onclick=()=>xlsx(`Lịch sử ${C().cls} ${AF.from||''} - ${AF.to||''}`,[['Lịch sử',[['Thời gian','Người','Tên đăng nhập','Vai trò','Thao tác','Đối tượng','Chi tiết','Trước','Sau'],...AUD.map(x=>[hm(x.t),x.name||'',x.u||'',ROLES[x.role]||x.role||'',x.action,x.target||'',x.info||'',x.before?JSON.stringify(x.before):'',x.after?JSON.stringify(x.after):''])],[16,22,14,16,16,18,40,40,40]]]).catch(e=>toast(e.message))}
+ M.querySelector('#lf-x').onclick=()=>xlsx(`Lịch sử ${C().cls} ${AF.from||''} - ${AF.to||''}`,[['Lịch sử',[['Thời gian','Người','Tên đăng nhập','Vai trò','Thao tác','Đối tượng','Chi tiết','Trước','Sau'],...AUD.map(x=>[hm(x.t),x.name||'',x.u||'',x.role?rn(x.role):'',x.action,x.target||'',x.info||'',x.before?JSON.stringify(x.before):'',x.after?JSON.stringify(x.after):''])],[16,22,14,16,16,18,40,40,40]]]).catch(e=>toast(e.message))}
 
 function setupNote(){document.body.classList.add('guest');$('#main').innerHTML=`<div class="login">${LOGO}<h2>Chưa kết nối cơ sở dữ liệu</h2><p>Mở tệp <b>config.js</b> và điền địa chỉ (Project URL) cùng khoá công khai (anon / publishable key) của dự án Supabase, rồi triển khai lại.</p></div>`}
 function initView(msg){
