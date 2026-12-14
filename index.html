@@ -333,12 +333,12 @@ function render(){
  $('#cls').textContent=C().cls;$('#sy').textContent=`Năm học ${C().sy}–${C().sy+1} · ${roster().length} HS`;document.title=`${C().cls} · Sổ nề nếp`;
  $('#who').innerHTML=`<div class="av">${esc(initials(D.me.name))}</div><div class="who"><b>${esc(D.me.name)}</b><span>${esc(roleName(D.me.role,D.me.to))}</span></div><button class="ib" id="rf" title="Tải lại dữ liệu" aria-label="Tải lại dữ liệu">${ico('rf')}</button><button class="ib" id="lo" title="Đăng xuất" aria-label="Đăng xuất">${ico('lo')}</button>`;
  $('#lo').onclick=async()=>{try{await api('logout',token)}catch(e){}out()};$('#rf').onclick=()=>{AUD=null;ACC=null;load()};
- const T=[['ghi','Ghi nhận'],...(cbTypes().length?[['tk','Tổng kết']]:[]),...(isGV()?[['hs','Học sinh'],['tkh','Tài khoản'],['lv','Lưu vết'],['cd','Cài đặt']]:[])];
+ const T=[['ghi','Ghi nhận'],...(cbTypes().length?[['tk','Tổng kết']]:[]),...(isGV()?[['hs','Học sinh'],['tkh','Tài khoản'],['lv','Lịch sử'],['cd','Cài đặt']]:[])];
  if(!T.some(x=>x[0]===tab))tab='ghi';
  const nav=$('#tabs');nav.hidden=false;nav.innerHTML=T.map(([k,l])=>`<button data-t="${k}" aria-current="${k===tab}">${ico(k)}<span>${l}</span></button>`).join('');
  nav.onclick=e=>{const b=e.target.closest('button');if(b){tab=b.dataset.t;render();scrollTo(0,0)}};
  const M=$('#main'),y=scrollY;
- const H={ghi:['Ghi nhận nề nếp','Chạm vào tên học sinh, rồi chọn lỗi hoặc điểm cộng'],tk:['Tổng kết rèn luyện','Điểm và xếp loại tự tính theo quy định của lớp'],hs:['Học sinh','Danh sách lớp, tự xếp theo tên'],tkh:['Tài khoản','Cấp và quản lí tài khoản cho cán bộ lớp'],cd:['Cài đặt','Thang điểm, quyền của cán bộ lớp và danh mục'],lv:['Lưu vết','Ai đã thêm, sửa, xoá gì và lúc nào. Không ai xoá được nhật kí này']}[tab];
+ const H={ghi:['Ghi nhận nề nếp','Chạm vào tên học sinh, rồi chọn lỗi hoặc điểm cộng'],tk:['Tổng kết rèn luyện','Điểm và xếp loại tự tính theo quy định của lớp'],hs:['Học sinh','Danh sách lớp, tự xếp theo tên'],tkh:['Tài khoản','Cấp và quản lí tài khoản cho cán bộ lớp'],cd:['Cài đặt','Thang điểm, quyền của cán bộ lớp và danh mục'],lv:['Lịch sử','Ai đã thêm, sửa, xoá gì và lúc nào. Không ai xoá được nhật kí này']}[tab];
  M.innerHTML=`<div class="phead${tab==='cd'?' hasfix':''}"><div><h1>${H[0]}</h1><p>${H[1]}</p></div>${tab==='cd'?`<button class="btn pri savefix" id="savecfg">${ico('ok')}Lưu cài đặt</button>`:''}</div>`+({ghi:vGhi,tk:vTk,hs:vHs,tkh:vAcc,cd:vCd,lv:vLv}[tab])();({ghi:bGhi,tk:bTk,hs:bHs,tkh:bAcc,cd:bCd,lv:bLv}[tab])(M);
  {const sd=document.querySelector('.side');if(sd)document.documentElement.style.setProperty('--toph',sd.getBoundingClientRect().height+'px')}
  document.body.classList.toggle('sheeton',tab==='ghi'&&sel.size>0);scrollTo(0,y)}
@@ -390,7 +390,7 @@ function editEntry(id){
  modal(`<h3>Sửa ghi nhận</h3><p class="hint" style="margin:0 0 10px"><b>${esc(SN(e.s))}</b> · ${dmy(e.d)} · người ghi ${esc(e.by)}${e.eb?` · đã sửa bởi ${esc(e.eb)}`:''}</p>
  <label class="f">Nội dung<select id="ec" style="width:100%">${opts}</select></label>
  <label class="f" style="margin-top:10px">Ghi chú<input type="text" id="en" value="${esc(e.note)}" maxlength="200" style="width:100%"></label>
- <p class="hint">Mọi lần sửa, xoá đều được ghi vào Lưu vết để giáo viên chủ nhiệm xem.</p>
+ <p class="hint">Mọi lần sửa, xoá đều được ghi vào Lịch sử để giáo viên chủ nhiệm xem.</p>
  <div class="bar"><button class="btn pri" id="esave">Lưu thay đổi</button><button class="btn warn" id="edel">Xoá ghi nhận</button></div>`,ov=>{
   const done=x=>{$('#layer').innerHTML='';render();toast(x)};
   ov.querySelector('#esave').onclick=async ev=>{const c=ov.querySelector('#ec').value||null,n=ov.querySelector('#en').value.trim();ev.target.disabled=true;
@@ -478,7 +478,7 @@ function vCd(){const c=C();
  <label class="f">Điểm gốc mỗi tuần<input type="number" id="s-base" value="${c.base}"></label><label class="f">Điểm tối đa mỗi tuần (0 = không giới hạn)<input type="number" id="s-max" value="${c.max||0}"></label>
  <label class="f">Tốt từ<input type="number" id="s-t0" value="${c.t[0]}" step="0.5"></label><label class="f">Khá từ<input type="number" id="s-t1" value="${c.t[1]}" step="0.5"></label><label class="f">Đạt từ (dưới là Chưa đạt)<input type="number" id="s-t2" value="${c.t[2]}" step="0.5"></label>
  <label class="f">Lỗi bị trừ từ … điểm thì không xếp Tốt (0 = bỏ)<input type="number" id="s-hard" value="${c.hard||0}"></label></div></div>
- <div class="card"><h2 style="margin-top:0">Quyền của cán bộ lớp</h2><p class="hint" style="margin-top:0">Chọn nhóm mục mỗi vai trò được ghi, mức xem tổng kết và có được sửa, xoá ghi nhận của người khác không. Không cán bộ nào xem được xếp loại học kì và cả năm. Mọi thao tác đều được ghi ở thẻ Lưu vết.</p>
+ <div class="card"><h2 style="margin-top:0">Quyền của cán bộ lớp</h2><p class="hint" style="margin-top:0">Chọn nhóm mục mỗi vai trò được ghi, mức xem tổng kết và có được sửa, xoá ghi nhận của người khác không. Không cán bộ nào xem được xếp loại học kì và cả năm. Mọi thao tác đều được ghi ở thẻ Lịch sử.</p>
  <div class="form" style="margin-bottom:12px"><label class="f">Cán bộ được ghi lùi tối đa (ngày)<input type="number" id="s-days" value="${c.days}" min="0" max="60"></label></div>
  <div class="roles">${RK.map(r=>roleCard(r,(c.roles||{})[r]||{g:['*'],xem:'tuan',sua:false})).join('')}</div></div>
  <div class="card"><h2 style="margin-top:0">Danh mục vi phạm và điểm cộng</h2><p class="hint">Điểm âm là vi phạm, điểm dương là điểm cộng; cột đầu là nhóm. Sửa danh mục không làm thay đổi các ghi nhận cũ.</p>
@@ -534,7 +534,7 @@ function bAcc(M){if(!ACC)return;
     $('#layer').innerHTML='';save({u,pin:p1})}})});
  M.querySelectorAll('[data-tog]').forEach(b=>b.onclick=()=>{const a=ACC.find(x=>x.u===b.dataset.tog);save({u:a.u,on:!a.on})})}
 
-/* ---------- Lưu vết (GVCN) ---------- */
+/* ---------- Lịch sử (GVCN) ---------- */
 let AUD=null,AF=null;
 const ACTS=['Thêm ghi nhận','Sửa ghi nhận','Xoá ghi nhận','Thêm học sinh','Sửa học sinh','Tạo tài khoản','Sửa tài khoản','Sửa cài đặt','Sửa danh mục','Đăng nhập','Đăng nhập sai','Đăng nhập bị chặn','Tạo sổ'];
 const actCls=a=>/^Xoá/.test(a)?'del':/sai|chặn/.test(a)?'bad':/^(Thêm|Tạo)/.test(a)?'add':/^Sửa/.test(a)?'edit':'in';
@@ -551,7 +551,7 @@ function diffHtml(b,a){
  return`<table class="diff"><tr><td></td><td><b>Trước</b></td><td><b>Sau</b></td></tr>${ks.map(k=>{const x=b?.[k],y=a?.[k],ch=b&&a&&JSON.stringify(x)!==JSON.stringify(y);return`<tr class="${ch?'chg':''}"><td>${esc(RN(k))}</td><td>${b?esc(val(k,x)):'—'}</td><td>${a?esc(val(k,y)):'—'}</td></tr>`}).join('')}</table>`}
 function vLv(){
  AF=AF||{from:addD(TODAY,-7),to:TODAY,u:'',act:''};
- if(!AUD){Promise.all([api('listAudit',token,AF),ACC?ACC:api('listAccounts',token)]).then(([l,a])=>{AUD=l;ACC=a;render()}).catch(e=>toast(e.message));return'<div class="empty">Đang tải lưu vết…</div>'}
+ if(!AUD){Promise.all([api('listAudit',token,AF),ACC?ACC:api('listAccounts',token)]).then(([l,a])=>{AUD=l;ACC=a;render()}).catch(e=>toast(e.message));return'<div class="empty">Đang tải lịch sử…</div>'}
  const ppl=ACC||[];
  return`<div class="card"><div class="form">
  <label class="f">Từ ngày<input type="date" id="lf-from" value="${AF.from}"></label><label class="f">Đến ngày<input type="date" id="lf-to" value="${AF.to}"></label>
@@ -566,7 +566,7 @@ function bLv(M){if(!AUD)return;
  const set=(k,v)=>{AF[k]=v;AUD=null;render()};
  M.querySelector('#lf-from').onchange=e=>set('from',e.target.value);M.querySelector('#lf-to').onchange=e=>set('to',e.target.value);
  M.querySelector('#lf-u').onchange=e=>set('u',e.target.value);M.querySelector('#lf-act').onchange=e=>set('act',e.target.value);
- M.querySelector('#lf-x').onclick=()=>xlsx(`Lưu vết ${C().cls} ${AF.from||''} - ${AF.to||''}`,[['Lưu vết',[['Thời gian','Người','Tên đăng nhập','Vai trò','Thao tác','Đối tượng','Chi tiết','Trước','Sau'],...AUD.map(x=>[hm(x.t),x.name||'',x.u||'',ROLES[x.role]||x.role||'',x.action,x.target||'',x.info||'',x.before?JSON.stringify(x.before):'',x.after?JSON.stringify(x.after):''])],[16,22,14,16,16,18,40,40,40]]]).catch(e=>toast(e.message))}
+ M.querySelector('#lf-x').onclick=()=>xlsx(`Lịch sử ${C().cls} ${AF.from||''} - ${AF.to||''}`,[['Lịch sử',[['Thời gian','Người','Tên đăng nhập','Vai trò','Thao tác','Đối tượng','Chi tiết','Trước','Sau'],...AUD.map(x=>[hm(x.t),x.name||'',x.u||'',ROLES[x.role]||x.role||'',x.action,x.target||'',x.info||'',x.before?JSON.stringify(x.before):'',x.after?JSON.stringify(x.after):''])],[16,22,14,16,16,18,40,40,40]]]).catch(e=>toast(e.message))}
 
 function setupNote(){document.body.classList.add('guest');$('#main').innerHTML=`<div class="login">${LOGO}<h2>Chưa kết nối cơ sở dữ liệu</h2><p>Mở tệp <b>config.js</b> và điền địa chỉ (Project URL) cùng khoá công khai (anon / publishable key) của dự án Supabase, rồi triển khai lại.</p></div>`}
 function initView(msg){
