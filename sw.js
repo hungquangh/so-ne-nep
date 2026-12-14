@@ -1,4 +1,7 @@
-const C = 'snn-v1';
+// Sổ nề nếp – service worker tối giản để cài ứng dụng lên điện thoại.
+// Luôn lấy bản mới từ mạng trước (cập nhật trên GitHub là có ngay); chỉ dùng bản lưu khi mất mạng.
+// Không đụng tới dữ liệu Supabase (khác tên miền).
+const C = 'snn-v2';
 const SHELL = ['./', 'index.html', 'config.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(C).then(c => c.addAll(SHELL)).catch(() => {})); });
 self.addEventListener('activate', e => e.waitUntil(
@@ -11,3 +14,4 @@ self.addEventListener('fetch', e => {
     return res;
   }).catch(() => caches.match(r).then(m => m || caches.match('index.html'))));
 });
+ 
