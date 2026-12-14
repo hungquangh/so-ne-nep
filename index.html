@@ -46,6 +46,8 @@ body.guest .side{display:none}body.guest main{margin-left:0;max-width:none;min-h
 .phead h1{margin:0;font-size:clamp(22px,3vw,28px);line-height:1.15;letter-spacing:-.01em}
 .phead p{margin:2px 0 0;color:var(--mut);font-size:14px}
 .phead .sp{flex:1}
+.savefix{position:fixed;top:20px;right:28px;z-index:30;box-shadow:0 6px 20px rgba(81,49,196,.35)}
+.phead.hasfix{padding-right:150px}
 /* ---- thành phần chung ---- */
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:18px;margin-bottom:16px;box-shadow:var(--sh)}
 .card h2:first-child{margin-top:0}
@@ -191,6 +193,7 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:13.5px;color:var(--
  .grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
  .st{padding:9px 10px;gap:8px}.st .av{width:32px;height:32px;font-size:12.5px}
  .phead{margin-bottom:14px}
+ .savefix{top:calc(var(--toph,64px) + 10px);right:14px}
 }
 @media(max-width:600px){
  table{font-size:13px}th,td{padding:9px 8px;font-size:13.5px}.hide-s{display:none}
@@ -336,7 +339,8 @@ function render(){
  nav.onclick=e=>{const b=e.target.closest('button');if(b){tab=b.dataset.t;render();scrollTo(0,0)}};
  const M=$('#main'),y=scrollY;
  const H={ghi:['Ghi nhận nề nếp','Chạm vào tên học sinh, rồi chọn lỗi hoặc điểm cộng'],tk:['Tổng kết rèn luyện','Điểm và xếp loại tự tính theo quy định của lớp'],hs:['Học sinh','Danh sách lớp, tự xếp theo tên'],tkh:['Tài khoản','Cấp và quản lí tài khoản cho cán bộ lớp'],cd:['Cài đặt','Thang điểm, quyền của cán bộ lớp và danh mục'],lv:['Lưu vết','Ai đã thêm, sửa, xoá gì và lúc nào. Không ai xoá được nhật kí này']}[tab];
- M.innerHTML=`<div class="phead"><div><h1>${H[0]}</h1><p>${H[1]}</p></div></div>`+({ghi:vGhi,tk:vTk,hs:vHs,tkh:vAcc,cd:vCd,lv:vLv}[tab])();({ghi:bGhi,tk:bTk,hs:bHs,tkh:bAcc,cd:bCd,lv:bLv}[tab])(M);
+ M.innerHTML=`<div class="phead${tab==='cd'?' hasfix':''}"><div><h1>${H[0]}</h1><p>${H[1]}</p></div>${tab==='cd'?`<button class="btn pri savefix" id="savecfg">${ico('ok')}Lưu cài đặt</button>`:''}</div>`+({ghi:vGhi,tk:vTk,hs:vHs,tkh:vAcc,cd:vCd,lv:vLv}[tab])();({ghi:bGhi,tk:bTk,hs:bHs,tkh:bAcc,cd:bCd,lv:bLv}[tab])(M);
+ {const sd=document.querySelector('.side');if(sd)document.documentElement.style.setProperty('--toph',sd.getBoundingClientRect().height+'px')}
  document.body.classList.toggle('sheeton',tab==='ghi'&&sel.size>0);scrollTo(0,y)}
 
 /* ---------- Ghi nhận ---------- */
@@ -481,7 +485,6 @@ function vCd(){const c=C();
  <div class="bar"><button class="btn" id="school">Đặt lại theo quy định của trường 2026–2027</button></div>
  <datalist id="gl">${[...new Set(D.cats.map(x=>x.g))].map(g=>`<option value="${esc(g)}">`).join('')}</datalist><div class="cats" id="cats">${D.cats.map(catRow).join('')}</div>
  <div class="bar" style="margin-top:10px"><button class="btn" id="addv">+ Vi phạm</button><button class="btn" id="addp">+ Điểm cộng</button></div></div>
- <div class="bar"><button class="btn pri" id="savecfg">Lưu cài đặt</button></div>
  <div class="card"><h2 style="margin-top:0">Sao lưu</h2><p class="hint">Dữ liệu nằm trên Supabase. Nên tải bản Excel toàn bộ ghi nhận cuối mỗi tháng để lưu trữ.</p><button class="btn" id="bk">Tải toàn bộ dữ liệu (Excel)</button></div>`}
 function bCd(M){
  const cats=M.querySelector('#cats');cats.onclick=e=>{const b=e.target.closest('[data-rc]');b&&b.parentElement.remove()};
@@ -516,7 +519,19 @@ function bAcc(M){if(!ACC)return;
  M.querySelector('#asave').onclick=()=>{const r=M.querySelector('#ar').value,to=M.querySelector('#ato').value;if(r==='tt'&&!to){toast('Tổ trưởng cần có số tổ');return}
   save({u:M.querySelector('#au').value,name:M.querySelector('#an').value.trim(),pin:M.querySelector('#ap').value.trim(),role:r,to:r==='tt'?to:0})};
  M.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>{const a=ACC.find(x=>x.u===b.dataset.edit);M.querySelector('#au').value=a.u;M.querySelector('#an').value=a.name;M.querySelector('#ar').value=RK.includes(a.role)?a.role:'cb';M.querySelector('#ato').value=a.to??'';M.querySelector('#ap').value='';M.querySelector('#au').scrollIntoView({block:'center'});M.querySelector('#an').focus()});
- M.querySelectorAll('[data-pin]').forEach(b=>b.onclick=()=>{const p=gen();modal(`<h3>Đổi mã PIN cho ${esc(b.dataset.pin)}</h3><p>Mã PIN mới: <b style="font-size:24px">${p}</b></p><p class="hint">Ghi lại và gửi riêng cho người dùng tài khoản này.</p><button class="btn pri" id="okp">Lưu mã mới</button>`,ov=>ov.querySelector('#okp').onclick=()=>{$('#layer').innerHTML='';save({u:b.dataset.pin,pin:p})})});
+ M.querySelectorAll('[data-pin]').forEach(b=>b.onclick=()=>{const u=b.dataset.pin,mine=u===D.me.u;
+  modal(`<h3>Đổi mã PIN ${mine?'của bạn':'cho '+esc(u)}</h3><p class="hint" style="margin:0 0 6px">Tự gõ mã PIN mới (4–8 chữ số) hoặc bấm Tạo ngẫu nhiên.</p>
+  <label class="f">Mã PIN mới<input type="text" id="np1" inputmode="numeric" maxlength="8" autocomplete="new-password" style="width:100%"></label>
+  <label class="f" style="margin-top:10px">Nhập lại mã PIN<input type="text" id="np2" inputmode="numeric" maxlength="8" autocomplete="new-password" style="width:100%"></label>
+  <p class="neg" id="nperr" style="margin:8px 0 0;min-height:1.2em"></p>
+  <div class="bar"><button class="btn pri" id="okp">Lưu mã mới</button><button class="btn" id="rndp">Tạo ngẫu nhiên</button></div>
+  <p class="hint">${mine?'Lần sau đăng nhập bằng mã mới. Các máy khác đang đăng nhập tài khoản này sẽ bị đăng xuất.':'Ghi lại và gửi riêng cho người dùng tài khoản này. Em đó sẽ bị đăng xuất ở các máy đang dùng.'}</p>`,ov=>{
+   const i1=ov.querySelector('#np1'),i2=ov.querySelector('#np2'),er=ov.querySelector('#nperr');i1.focus();
+   ov.querySelector('#rndp').onclick=()=>{const p=gen();i1.value=i2.value=p;er.textContent=''};
+   ov.querySelector('#okp').onclick=()=>{const p1=i1.value.trim(),p2=i2.value.trim();
+    if(!/^[0-9]{4,8}$/.test(p1)){er.textContent='Mã PIN gồm 4–8 chữ số';return}
+    if(p1!==p2){er.textContent='Hai lần nhập không khớp';return}
+    $('#layer').innerHTML='';save({u,pin:p1})}})});
  M.querySelectorAll('[data-tog]').forEach(b=>b.onclick=()=>{const a=ACC.find(x=>x.u===b.dataset.tog);save({u:a.u,on:!a.on})})}
 
 /* ---------- Lưu vết (GVCN) ---------- */
