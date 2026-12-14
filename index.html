@@ -369,14 +369,19 @@ const rate=x=>{const t=C().t;return x>=t[0]?0:x>=t[1]?1:x>=t[2]?2:3};
 function yearRate(r1,r2){if(r2===0)return r1<=1?0:1;if(r2===1)return r1<=2?1:2;if(r2===2)return r1===0?1:2;return 3}
 const myear=m=>m>=8?C().sy:C().sy+1;
 function monthRange(y,m){const last=new Date(y,m,0).getDate();return[`${y}-${pad(m)}-01`,`${y}-${pad(m)}-${pad(last)}`]}
-const w1=()=>C().w1||weekRange(`${C().sy}-${pad((C().hk1||[9])[0])}-01`)[0];
-const wnum=d=>{const n=Math.round((pd(weekRange(d)[0])-pd(weekRange(w1())[0]))/6048e5)+1;return n>=1?n:null};
+/* tuần học: tuần 1 bắt đầu từ cfg.w1, bỏ qua các tuần nghỉ (cfg.off = ngày thứ Hai của tuần nghỉ) */
+const w1c=c=>c.w1?weekRange(c.w1)[0]:weekRange(`${c.sy}-${pad((c.hk1||[9])[0])}-01`)[0];
+const w1=()=>w1c(C());
+const isOffC=(d,c)=>(c.off||[]).includes(weekRange(d)[0]);
+const isOff=d=>isOffC(d,C());
+function wnumC(d,c){const m=weekRange(d)[0],s=w1c(c);if(m<s||isOffC(m,c))return null;let n=0;for(let x=s;x<=m;x=addD(x,7))if(!isOffC(x,c))n++;return n}
+const wnum=d=>wnumC(d,C());
 function weekRange(a){const d=pd(a),w=(d.getDay()+6)%7;const s=addD(a,-w);return[s,addD(s,6)]}
 function hkMonths(n){return(n===1?C().hk1:C().hk2).map(m=>monthRange(myear(m),m))}
-function hkRange(n){const ms=hkMonths(n);return[ms[0][0],ms[ms.length-1][1]]}
+function hkRange(n){const ms=hkMonths(n),r=[ms[0][0],ms[ms.length-1][1]],h=C().hk2d;if(h){if(n===1)r[1]=addD(h,-1);else r[0]=h}return r}
 function sumBy(list){const o={};for(const e of list){const r=o[e.s]||(o[e.s]={v:0,minus:0,plus:0,sum:0,worst:0});r.sum+=e.p;if(e.p<0){r.v++;r.minus+=e.p;r.worst=Math.min(r.worst,e.p)}else r.plus+=e.p}return o}
 function firstDay(){let f=D.first||null;for(const e of D.entries)if(!f||e.d<f)f=e.d;return f}
-function weeksIn(from,to){const f=firstDay();if(!f)return[];const fw=weekRange(f)[0];let m=weekRange(from)[0];if(m<from)m=addD(m,7);const o=[];for(;m<=to&&m<=TODAY;m=addD(m,7))if(m>=fw)o.push([m,addD(m,6)]);return o}
+function weeksIn(from,to){const f=firstDay();if(!f)return[];const fw=weekRange(f)[0];let m=weekRange(from)[0];if(m<from)m=addD(m,7);const o=[];for(;m<=to&&m<=TODAY;m=addD(m,7))if(m>=fw&&!isOff(m))o.push([m,addD(m,6)]);return o}
 function scoreWeeks(ws){
  if(!ws.length)return null;const per=ws.map(([a,b])=>sumBy(ents(a,b))),tot=sumBy(ents(ws[0][0],ws[ws.length-1][1]));
  const o={};for(const s of roster(true)){const sc=per.reduce((t,p)=>t+C().base+(p[s.id]?.sum||0),0)/per.length;const a=tot[s.id]||{v:0,minus:0,plus:0,worst:0};let r=rate(sc);const cut=C().hard>0&&a.worst<=-C().hard&&r===0;if(cut)r=1;o[s.id]={...a,score:rnd(sc),r,cut}}
@@ -388,7 +393,7 @@ function summarize(){
  if(t==='week'||t==='month'){
   [from,to]=t==='week'?weekRange(rp.a):monthRange(+rp.a.slice(0,4),+rp.a.slice(5,7));
   ws=t==='week'?(from<=TODAY?[[from,to]]:[]):weeksIn(from,to);rows=scoreWeeks(ws)||{};
-  label=t==='week'?`Tuần ${wnum(from)??''} (${dm(from)} – ${dmy(to)})`:`Tháng ${+rp.a.slice(5,7)}/${rp.a.slice(0,4)}`;
+  label=t==='week'?`${wnum(from)?'Tuần '+wnum(from):isOff(from)?'Tuần nghỉ':'Tuần'} (${dm(from)} – ${dmy(to)})`:`Tháng ${+rp.a.slice(5,7)}/${rp.a.slice(0,4)}`;
   note=t==='week'?`Điểm tuần = ${C().base} + điểm cộng − điểm trừ.`:(ws.length?`Điểm tháng = trung bình ${ws.length} tuần (tuần tính vào tháng chứa ngày thứ Hai).`:'Tháng này chưa có tuần nào được ghi sổ.');
  }else if(t==='hk1'||t==='hk2'){
   const n=t==='hk1'?1:2;[from,to]=hkRange(n);ws=weeksIn(from,to);rows=scoreWeeks(ws)||{};label=`Học kì ${n===1?'I':'II'} (${C().sy}–${C().sy+1})`;
@@ -431,7 +436,7 @@ function vGhi(){
  return`<div class="daybar"><div class="datebox"><button data-d="-1" aria-label="Ngày trước" ${minD&&day<=minD?'disabled':''}>${ico('l')}</button><div class="datelbl">${WD[pd(day).getDay()]}, ${dmy(day)}</div><button data-d="1" aria-label="Ngày sau" ${!isGV()&&day>=TODAY?'disabled':''}>${ico('r')}</button><input type="date" id="dp" value="${day}" ${minD?`min="${minD}" max="${TODAY}"`:''} aria-label="Chọn ngày"></div>${day!==TODAY?'<button class="btn" data-d="0">Hôm nay</button>':''}
  <input type="search" id="q" placeholder="Tìm học sinh…" value="${esc(q)}" style="flex:1;min-width:160px"></div>
  <div class="stats"><div class="stat"><b>${dE.length}</b><span>Lượt ghi trong ngày</span></div><div class="stat"><b class="neg">${tm.length?sg(tm.reduce((a,e)=>a+e.p,0)):'0'}</b><span>${tm.length} lỗi vi phạm</span></div><div class="stat"><b class="pos">${tp.length?sg(tp.reduce((a,e)=>a+e.p,0)):'0'}</b><span>${tp.length} điểm cộng</span></div></div>
- <div class="wrap"><div><div class="sheet"><div class="grid">${st.filter(s=>!ql||fold(s.name).includes(ql)).map(s=>{const t=tod[s.id]||0,ws=C().base+(wk[s.id]?.sum||0),on=sel.has(s.id);return`<button class="st" data-s="${esc(s.id)}" aria-pressed="${on}">${avHTML(s,on?ico('ok'):'')}<span class="tx"><span class="nm">${N[s.id]}. ${esc(s.name)}</span><span class="no">${wn?'Tuần '+wn:'Tuần này'}: ${rnd(ws)} điểm</span></span>${t?`<span class="tg ${t<0?'neg':'pos'}">${sg(t)}</span>`:''}</button>`}).join('')}</div></div>
+ <div class="wrap"><div><div class="sheet"><div class="grid">${st.filter(s=>!ql||fold(s.name).includes(ql)).map(s=>{const t=tod[s.id]||0,ws=C().base+(wk[s.id]?.sum||0),on=sel.has(s.id);return`<button class="st" data-s="${esc(s.id)}" aria-pressed="${on}">${avHTML(s,on?ico('ok'):'')}<span class="tx"><span class="nm">${N[s.id]}. ${esc(s.name)}</span><span class="no">${wn?'Tuần '+wn:isOff(day)?'Tuần nghỉ':'Tuần này'}: ${rnd(ws)} điểm</span></span>${t?`<span class="tg ${t<0?'neg':'pos'}">${sg(t)}</span>`:''}</button>`}).join('')}</div></div>
  <h2>Nhật kí ngày ${dm(day)}</h2>
  ${dE.length?`<ul class="log">${dE.slice().sort((a,b)=>b.t-a.t).map(e=>`<li><i class="dot ${e.p<0?'':'pos'}"></i><span><b>${esc(SN(e.s))}</b> · ${esc(e.n)} <b class="${e.p<0?'neg':'pos'}">${sg(e.p)}</b>${e.note?` <span class="hint">· ${esc(e.note)}</span>`:''}<br><span class="by">Người ghi: ${esc(e.by)}${e.eb?` · đã sửa bởi ${esc(e.eb)}`:''}</span></span>${canMod(e)?`<button class="x ed" data-ed="${esc(e.id)}" aria-label="Sửa hoặc xoá ghi nhận" title="Sửa hoặc xoá">${ico('ed')}</button>`:''}</li>`).join('')}</ul>`:'<div class="card empty" style="padding:22px"><p style="margin:0">Chưa có ghi nhận nào trong ngày.</p></div>'}
  </div>
@@ -627,8 +632,14 @@ const catRow=x=>`<div class="cat" data-id="${esc(x.id)}"><input type="text" list
 function vCd(){const c=C();
  return`<div class="card"><h2 style="margin-top:0">Thông tin lớp</h2><div class="form">
  <label class="f">Tên lớp<input type="text" id="s-cls" value="${esc(c.cls)}"></label><label class="f">Năm học bắt đầu<input type="number" id="s-sy" value="${c.sy}"></label>
- <label class="f">Tháng thuộc học kì I<input type="text" id="s-hk1" value="${c.hk1.join(', ')}"></label><label class="f">Tháng thuộc học kì II<input type="text" id="s-hk2" value="${c.hk2.join(', ')}"></label>
- <label class="f">Ngày bắt đầu năm học (tính là tuần 1)<input type="date" id="s-w1" value="${w1()}"></label></div></div>
+ <label class="f">Tháng thuộc học kì I<input type="text" id="s-hk1" value="${c.hk1.join(', ')}"></label><label class="f">Tháng thuộc học kì II<input type="text" id="s-hk2" value="${c.hk2.join(', ')}"></label></div></div>
+ <div class="card"><h2 style="margin-top:0">Tuần học</h2><p class="hint" style="margin-top:0">Đánh số tuần cho khớp kế hoạch nhà trường. Tuần nghỉ (Tết, nghỉ giữa kì…) không được đánh số và không tính vào điểm trung bình tháng, học kì.</p>
+ <div class="form"><label class="f">Ngày bắt đầu tuần 1<input type="date" id="s-w1" value="${w1()}"></label>
+ <label class="f">Hoặc nhập nhanh: tuần này là tuần số<span style="display:flex;gap:8px"><input type="number" id="s-wnow" min="1" max="60" value="${wnum(TODAY)??''}" style="width:90px"><button type="button" class="btn" id="s-wset">Áp dụng</button></span></label>
+ <label class="f">Ngày bắt đầu học kì II (để trống thì theo tháng)<input type="date" id="s-hk2d" value="${c.hk2d||''}"></label>
+ <label class="f">Thêm tuần nghỉ (chọn một ngày trong tuần đó)<span style="display:flex;gap:8px"><input type="date" id="s-offd" style="flex:1"><button type="button" class="btn" id="s-offadd">Thêm</button></span></label></div>
+ <div class="chips" id="s-offs" style="margin-top:12px"></div>
+ <details class="more" open><summary>Xem trước các tuần</summary><div class="scroll" style="max-height:320px;margin-top:8px"><table><thead><tr><th class="n">Tuần</th><th>Từ ngày – đến ngày</th><th>Học kì</th></tr></thead><tbody id="s-wprev"></tbody></table></div></details></div>
  <div class="card"><h2 style="margin-top:0">Thang điểm và xếp loại</h2><p class="hint">Theo quy định chấm thi đua của trường: điểm tuần = điểm gốc + điểm cộng − điểm trừ; điểm tháng, học kì là trung bình các tuần. Mức xếp loại học sinh là quy đổi của sổ, sửa được.</p><div class="form">
  <label class="f">Điểm gốc mỗi tuần<input type="number" id="s-base" value="${c.base}"></label><label class="f">Điểm tối đa mỗi tuần (0 = không giới hạn)<input type="number" id="s-max" value="${c.max||0}"></label>
  <label class="f">Tốt từ<input type="number" id="s-t0" value="${c.t[0]}" step="0.5"></label><label class="f">Khá từ<input type="number" id="s-t1" value="${c.t[1]}" step="0.5"></label><label class="f">Đạt từ (dưới là Chưa đạt)<input type="number" id="s-t2" value="${c.t[2]}" step="0.5"></label>
@@ -641,7 +652,23 @@ function vCd(){const c=C();
  <datalist id="gl">${[...new Set(D.cats.map(x=>x.g))].map(g=>`<option value="${esc(g)}">`).join('')}</datalist><div class="cats" id="cats">${D.cats.map(catRow).join('')}</div>
  <div class="bar" style="margin-top:10px"><button class="btn" id="addv">+ Vi phạm</button><button class="btn" id="addp">+ Điểm cộng</button></div></div>
  <div class="card"><h2 style="margin-top:0">Sao lưu</h2><p class="hint">Dữ liệu nằm trên Supabase. Nên tải bản Excel toàn bộ ghi nhận cuối mỗi tháng để lưu trữ.</p><button class="btn" id="bk">Tải toàn bộ dữ liệu (Excel)</button></div>`}
+let CW=null;
 function bCd(M){
+ CW={off:[...(C().off||[])]};
+ const wc=()=>({...C(),w1:M.querySelector('#s-w1').value,off:CW.off,hk2d:M.querySelector('#s-hk2d').value,hk1:[...new Set(M.querySelector('#s-hk1').value.split(/[^0-9]+/).map(Number).filter(m=>m>=1&&m<=12))],hk2:[...new Set(M.querySelector('#s-hk2').value.split(/[^0-9]+/).map(Number).filter(m=>m>=1&&m<=12))],sy:+M.querySelector('#s-sy').value||C().sy});
+ const wprev=()=>{const c=wc(),s0=w1c(c),l2=(c.hk2||[5])[c.hk2.length-1]||5,end=`${c.sy+1}-${pad(l2)}-${pad(new Date(c.sy+1,l2,0).getDate())}`,h2=c.hk2d||`${c.sy+1}-${pad((c.hk2||[1])[0])}-01`,rows=[];
+  for(let m=s0;m<=end&&rows.length<70;m=addD(m,7)){const n=wnumC(m,c),cur=m===weekRange(TODAY)[0];rows.push(`<tr${cur?' style="font-weight:700"':''}><td class="n">${n??'<span class="hint">nghỉ</span>'}</td><td>${dm(m)} – ${dmy(addD(m,6))}${cur?' <span class="act">tuần này</span>':''}</td><td>${n?(m>=weekRange(h2)[0]?'HK II':'HK I'):'<span class="neg">Tuần nghỉ</span>'}</td></tr>`)}
+  M.querySelector('#s-wprev').innerHTML=rows.join('');
+  M.querySelector('#s-offs').innerHTML=CW.off.length?CW.off.slice().sort().map(d=>`<button type="button" class="chip v" data-offx="${d}">Nghỉ tuần ${dm(d)} – ${dm(addD(d,6))}<b>×</b></button>`).join(''):'<span class="hint">Chưa có tuần nghỉ nào.</span>'};
+ ['#s-w1','#s-hk2d','#s-hk1','#s-hk2','#s-sy'].forEach(q=>M.querySelector(q).addEventListener('change',wprev));
+ M.querySelector('#s-offadd').onclick=()=>{const d=M.querySelector('#s-offd').value;if(!d)return;const m=weekRange(d)[0];if(!CW.off.includes(m))CW.off.push(m);CW.anchor?anchor(1):wprev()};
+ M.querySelector('#s-offs').onclick=e=>{const b=e.target.closest('[data-offx]');if(b){CW.off=CW.off.filter(x=>x!==b.dataset.offx);CW.anchor?anchor(1):wprev()}};
+ const anchor=(quiet)=>{const n=CW.anchor;const c=wc();let m=weekRange(TODAY)[0];
+  if(isOffC(m,c)){toast('Tuần này đang là tuần nghỉ, hãy bỏ tuần nghỉ trước');return}let k=1;while(k<n){m=addD(m,-7);if(!isOffC(m,c))k++}
+  M.querySelector('#s-w1').value=m;wprev();quiet||toast(`Tuần 1 bắt đầu từ ${dmy(m)}. Bấm Lưu cài đặt để áp dụng`)};
+ M.querySelector('#s-wset').onclick=()=>{const n=+M.querySelector('#s-wnow').value;if(!(n>=1)){toast('Nhập số tuần');return}CW.anchor=n;anchor()};
+ M.querySelector('#s-w1').addEventListener('input',()=>{CW.anchor=null});
+ wprev();
  const cats=M.querySelector('#cats');cats.onclick=e=>{const b=e.target.closest('[data-rc]');b&&b.parentElement.remove()};
  const addRow=p=>{cats.insertAdjacentHTML('beforeend',catRow({id:'C'+Date.now().toString(36),g:p<0?'Vi phạm khác':'Điểm cộng',n:'',p}));cats.lastElementChild.querySelectorAll('input')[1].focus()};
  const RL_=M.querySelector('.roles');
@@ -662,7 +689,7 @@ function bCd(M){
  M.querySelector('#school').onclick=()=>{cats.innerHTML=SCHOOL_CATS.map(catRow).join('');toast('Đã điền danh mục theo quy định của trường, bấm Lưu cài đặt để áp dụng')};
  const months=s=>[...new Set(s.split(/[^0-9]+/).map(Number).filter(m=>m>=1&&m<=12))];
  M.querySelector('#savecfg').onclick=async e=>{const v=id=>M.querySelector('#s-'+id).value,n=id=>+v(id);
-  const cfg={cls:v('cls').trim()||'Lớp chủ nhiệm',sy:n('sy')||C().sy,base:n('base'),max:n('max')||0,hard:n('hard')||0,t:[n('t0'),n('t1'),n('t2')],hk1:months(v('hk1')),hk2:months(v('hk2')),w1:v('w1')||'',days:Math.max(0,n('days')),roles:Object.fromEntries([...M.querySelectorAll('[data-role]')].map(el=>[el.dataset.role,{...(el.querySelector('[data-ten]')?{ten:el.querySelector('[data-ten]').value.trim()}:{}),to:el.querySelector('[data-rto]').checked,phien:Math.min(90,Math.max(1,+el.querySelector('[data-phien]').value||7)),...(el.querySelector('[data-rdays]').value===''?{}:{days:Math.min(60,Math.max(0,+el.querySelector('[data-rdays]').value))}),g:el.querySelector('[data-all]').checked?['*']:[...el.querySelectorAll('[data-g]:checked')].map(x=>x.value),xem:el.querySelector('[data-xem]').value,sua:el.querySelector('[data-sua]').checked}]))};
+  const cfg={cls:v('cls').trim()||'Lớp chủ nhiệm',sy:n('sy')||C().sy,base:n('base'),max:n('max')||0,hard:n('hard')||0,t:[n('t0'),n('t1'),n('t2')],hk1:months(v('hk1')),hk2:months(v('hk2')),w1:v('w1')||'',off:[...CW.off].sort(),hk2d:v('hk2d')||'',days:Math.max(0,n('days')),roles:Object.fromEntries([...M.querySelectorAll('[data-role]')].map(el=>[el.dataset.role,{...(el.querySelector('[data-ten]')?{ten:el.querySelector('[data-ten]').value.trim()}:{}),to:el.querySelector('[data-rto]').checked,phien:Math.min(90,Math.max(1,+el.querySelector('[data-phien]').value||7)),...(el.querySelector('[data-rdays]').value===''?{}:{days:Math.min(60,Math.max(0,+el.querySelector('[data-rdays]').value))}),g:el.querySelector('[data-all]').checked?['*']:[...el.querySelectorAll('[data-g]:checked')].map(x=>x.value),xem:el.querySelector('[data-xem]').value,sua:el.querySelector('[data-sua]').checked}]))};
   const list=[...cats.children].map(r=>{const i=r.querySelectorAll('input');return{id:r.dataset.id,g:i[0].value.trim(),n:i[1].value.trim(),p:+i[2].value}}).filter(x=>x.n&&x.p);
   if(!cfg.hk1.length||!cfg.hk2.length){toast('Hãy nhập các tháng của mỗi học kì');return}
   if(Object.values(cfg.roles).some(r=>'ten' in r&&!r.ten)){toast('Có vai trò chưa đặt tên');return}
@@ -719,8 +746,8 @@ function diffHtml(b,a){
   for(const[k,y]of B)if(!A.has(k))o.push(['Bỏ',`${y.n} (${sg(y.p)})`]);
   return`<table class="diff">${o.slice(0,60).map(([k,v])=>`<tr><td>${k}</td><td>${esc(v)}</td></tr>`).join('')}${o.length>60?`<tr><td></td><td>… và ${o.length-60} thay đổi khác</td></tr>`:''}</table>`}
  const ks=[...new Set([...Object.keys(b||{}),...Object.keys(a||{})])].filter(k=>!(b&&a)||JSON.stringify(b[k])!==JSON.stringify(a[k])||Object.keys(b).length<=8);
- const RN=k=>({cls:'Tên lớp',sy:'Năm học',base:'Điểm gốc',max:'Điểm tối đa',hard:'Lỗi nặng',t:'Mức xếp loại',hk1:'Tháng HK I',hk2:'Tháng HK II',days:'Ngày ghi lùi',roles:'Quyền vai trò'})[k]||k;
- const val=(k,v)=>k==='Vai trò'&&v?rn(v):k==='roles'&&v?Object.entries(v).map(([r,p])=>`${p.ten||rn(r)}: ${(p.g||[]).includes('*')?'tất cả':(p.g||[]).join(', ')}; xem ${p.xem}${p.sua?'; sửa của người khác':''}`).join(' | '):fv(v);
+ const RN=k=>({cls:'Tên lớp',sy:'Năm học',base:'Điểm gốc',max:'Điểm tối đa',hard:'Lỗi nặng',t:'Mức xếp loại',hk1:'Tháng HK I',hk2:'Tháng HK II',w1:'Ngày bắt đầu tuần 1',off:'Tuần nghỉ',hk2d:'Ngày bắt đầu HK II',days:'Ngày ghi lùi',roles:'Quyền vai trò'})[k]||k;
+ const val=(k,v)=>k==='off'&&Array.isArray(v)?(v.length?v.map(d=>dm(d)+'–'+dm(addD(d,6))).join(', '):'không'):(k==='w1'||k==='hk2d')&&v?dmy(v):k==='Vai trò'&&v?rn(v):k==='roles'&&v?Object.entries(v).map(([r,p])=>`${p.ten||rn(r)}: ${(p.g||[]).includes('*')?'tất cả':(p.g||[]).join(', ')}; xem ${p.xem}${p.sua?'; sửa của người khác':''}`).join(' | '):fv(v);
  return`<table class="diff"><tr><td></td><td><b>Trước</b></td><td><b>Sau</b></td></tr>${ks.map(k=>{const x=b?.[k],y=a?.[k],ch=b&&a&&JSON.stringify(x)!==JSON.stringify(y);return`<tr class="${ch?'chg':''}"><td>${esc(RN(k))}</td><td>${b?esc(val(k,x)):'—'}</td><td>${a?esc(val(k,y)):'—'}</td></tr>`}).join('')}</table>`}
 function vLv(){
  AF=AF||{from:addD(TODAY,-7),to:TODAY,u:'',act:''};
