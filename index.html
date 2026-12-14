@@ -667,7 +667,8 @@ function bCd(M){
   if(isOffC(m,c)){toast('Tuần này đang là tuần nghỉ, hãy bỏ tuần nghỉ trước');return}let k=1;while(k<n){m=addD(m,-7);if(!isOffC(m,c))k++}
   M.querySelector('#s-w1').value=m;wprev();quiet||toast(`Tuần 1 bắt đầu từ ${dmy(m)}. Bấm Lưu cài đặt để áp dụng`)};
  M.querySelector('#s-wset').onclick=()=>{const n=+M.querySelector('#s-wnow').value;if(!(n>=1)){toast('Nhập số tuần');return}CW.anchor=n;anchor()};
- M.querySelector('#s-w1').addEventListener('input',()=>{CW.anchor=null});
+ M.querySelector('#s-w1').addEventListener('input',()=>{CW.anchor=null;M.querySelector('#s-wnow').value=wnumC(TODAY,wc())??''});
+ M.querySelector('#s-wnow').addEventListener('change',()=>{const n=+M.querySelector('#s-wnow').value;if(n>=1){CW.anchor=n;anchor()}});
  wprev();
  const cats=M.querySelector('#cats');cats.onclick=e=>{const b=e.target.closest('[data-rc]');b&&b.parentElement.remove()};
  const addRow=p=>{cats.insertAdjacentHTML('beforeend',catRow({id:'C'+Date.now().toString(36),g:p<0?'Vi phạm khác':'Điểm cộng',n:'',p}));cats.lastElementChild.querySelectorAll('input')[1].focus()};
@@ -689,6 +690,7 @@ function bCd(M){
  M.querySelector('#school').onclick=()=>{cats.innerHTML=SCHOOL_CATS.map(catRow).join('');toast('Đã điền danh mục theo quy định của trường, bấm Lưu cài đặt để áp dụng')};
  const months=s=>[...new Set(s.split(/[^0-9]+/).map(Number).filter(m=>m>=1&&m<=12))];
  M.querySelector('#savecfg').onclick=async e=>{const v=id=>M.querySelector('#s-'+id).value,n=id=>+v(id);
+  {const wn=+M.querySelector('#s-wnow').value;if(wn>=1&&wn!==wnumC(TODAY,wc())){CW.anchor=wn;anchor(1)}}
   const cfg={cls:v('cls').trim()||'Lớp chủ nhiệm',sy:n('sy')||C().sy,base:n('base'),max:n('max')||0,hard:n('hard')||0,t:[n('t0'),n('t1'),n('t2')],hk1:months(v('hk1')),hk2:months(v('hk2')),w1:v('w1')||'',off:[...CW.off].sort(),hk2d:v('hk2d')||'',days:Math.max(0,n('days')),roles:Object.fromEntries([...M.querySelectorAll('[data-role]')].map(el=>[el.dataset.role,{...(el.querySelector('[data-ten]')?{ten:el.querySelector('[data-ten]').value.trim()}:{}),to:el.querySelector('[data-rto]').checked,phien:Math.min(90,Math.max(1,+el.querySelector('[data-phien]').value||7)),...(el.querySelector('[data-rdays]').value===''?{}:{days:Math.min(60,Math.max(0,+el.querySelector('[data-rdays]').value))}),g:el.querySelector('[data-all]').checked?['*']:[...el.querySelectorAll('[data-g]:checked')].map(x=>x.value),xem:el.querySelector('[data-xem]').value,sua:el.querySelector('[data-sua]').checked}]))};
   const list=[...cats.children].map(r=>{const i=r.querySelectorAll('input');return{id:r.dataset.id,g:i[0].value.trim(),n:i[1].value.trim(),p:+i[2].value}}).filter(x=>x.n&&x.p);
   if(!cfg.hk1.length||!cfg.hk2.length){toast('Hãy nhập các tháng của mỗi học kì');return}
