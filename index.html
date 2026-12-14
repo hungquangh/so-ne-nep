@@ -63,7 +63,7 @@ h3{font-size:14.5px;margin:0 0 4px}
 .hint{color:var(--mut);font-size:13.5px}
 .neg{color:var(--red)}.pos{color:var(--grn)}
 .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:9px 16px;min-height:44px;font-weight:500;box-shadow:0 1px 2px rgba(20,45,32,.05);transition:background .15s,border-color .15s}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:9px 16px;min-height:46px;font-weight:500;box-shadow:0 1px 2px rgba(20,45,32,.05);transition:background .15s,border-color .15s}
 .btn:hover{border-color:var(--tim2)}
 .btn:disabled{opacity:.5;cursor:default}
 .btn.pri{background:linear-gradient(135deg,var(--tim),var(--tim2));border-color:transparent;color:#fff;font-weight:600;box-shadow:0 6px 16px rgba(31,107,80,.28)}
@@ -171,7 +171,10 @@ tbody tr[data-st]{cursor:pointer}tbody tr[data-st]:hover td{background:var(--tim
 .rt{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12.5px;font-weight:600;white-space:nowrap}
 .r0{background:var(--grnbg);color:var(--grn)}.r1{background:var(--blubg);color:var(--blu)}.r2{background:var(--ambbg);color:var(--amb)}.r3{background:var(--redbg);color:var(--red)}
 /* ---- biểu mẫu ---- */
-.form{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}
+.form{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px;align-items:end}
+.form label.f>input,.form label.f>select,.form label.f>span{width:100%}
+.form label.f>span>input{flex:1;min-width:0}
+.form label.f .btn{flex:none}
 label.f{display:flex;flex-direction:column;gap:6px;font-size:13.5px;color:var(--mut);font-weight:500}
 .cats{display:grid;gap:8px}
 .cat{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.4fr) 84px 44px;gap:8px}
@@ -635,15 +638,15 @@ function vCd(){const c=C();
  <label class="f">Tháng thuộc học kì I<input type="text" id="s-hk1" value="${c.hk1.join(', ')}"></label><label class="f">Tháng thuộc học kì II<input type="text" id="s-hk2" value="${c.hk2.join(', ')}"></label></div></div>
  <div class="card"><h2 style="margin-top:0">Tuần học</h2><p class="hint" style="margin-top:0">Đánh số tuần cho khớp kế hoạch nhà trường. Tuần nghỉ (Tết, nghỉ giữa kì…) không được đánh số và không tính vào điểm trung bình tháng, học kì.</p>
  <div class="form"><label class="f">Ngày bắt đầu tuần 1<input type="date" id="s-w1" value="${w1()}"></label>
- <label class="f">Hoặc nhập nhanh: tuần này là tuần số<span style="display:flex;gap:8px"><input type="number" id="s-wnow" min="1" max="60" value="${wnum(TODAY)??''}" style="width:90px"><button type="button" class="btn" id="s-wset">Áp dụng</button></span></label>
- <label class="f">Ngày bắt đầu học kì II (để trống thì theo tháng)<input type="date" id="s-hk2d" value="${c.hk2d||''}"></label>
- <label class="f">Thêm tuần nghỉ (chọn một ngày trong tuần đó)<span style="display:flex;gap:8px"><input type="date" id="s-offd" style="flex:1"><button type="button" class="btn" id="s-offadd">Thêm</button></span></label></div>
- <div class="chips" id="s-offs" style="margin-top:12px"></div>
+ <label class="f">Tuần này là tuần số<span style="display:flex;gap:8px"><input type="number" id="s-wnow" min="1" max="60" value="${wnum(TODAY)??''}"><button type="button" class="btn" id="s-wset">Áp dụng</button></span></label>
+ <label class="f">Ngày bắt đầu học kì II<input type="date" id="s-hk2d" value="${c.hk2d||''}"></label>
+ <label class="f">Thêm tuần nghỉ<span style="display:flex;gap:8px"><input type="date" id="s-offd" style="flex:1"><button type="button" class="btn" id="s-offadd">Thêm</button></span></label></div>
+ <p class="hint" style="margin:8px 0 0">Gõ số tuần hiện tại là trang tự tính ngày bắt đầu tuần 1. Ngày bắt đầu học kì II để trống thì chia học kì theo tháng. Tuần nghỉ: chọn một ngày bất kì trong tuần đó rồi bấm Thêm.</p><div class="chips" id="s-offs" style="margin-top:10px"></div>
  <details class="more" open><summary>Xem trước các tuần</summary><div class="scroll" style="max-height:320px;margin-top:8px"><table><thead><tr><th class="n">Tuần</th><th>Từ ngày – đến ngày</th><th>Học kì</th></tr></thead><tbody id="s-wprev"></tbody></table></div></details></div>
  <div class="card"><h2 style="margin-top:0">Thang điểm và xếp loại</h2><p class="hint">Theo quy định chấm thi đua của trường: điểm tuần = điểm gốc + điểm cộng − điểm trừ; điểm tháng, học kì là trung bình các tuần. Mức xếp loại học sinh là quy đổi của sổ, sửa được.</p><div class="form">
- <label class="f">Điểm gốc mỗi tuần<input type="number" id="s-base" value="${c.base}"></label><label class="f">Điểm tối đa mỗi tuần (0 = không giới hạn)<input type="number" id="s-max" value="${c.max||0}"></label>
- <label class="f">Tốt từ<input type="number" id="s-t0" value="${c.t[0]}" step="0.5"></label><label class="f">Khá từ<input type="number" id="s-t1" value="${c.t[1]}" step="0.5"></label><label class="f">Đạt từ (dưới là Chưa đạt)<input type="number" id="s-t2" value="${c.t[2]}" step="0.5"></label>
- <label class="f">Lỗi bị trừ từ … điểm thì không xếp Tốt (0 = bỏ)<input type="number" id="s-hard" value="${c.hard||0}"></label></div></div>
+ <label class="f">Điểm gốc mỗi tuần<input type="number" id="s-base" value="${c.base}"></label><label class="f">Điểm tối đa mỗi tuần<input type="number" id="s-max" value="${c.max||0}"></label>
+ <label class="f">Tốt từ<input type="number" id="s-t0" value="${c.t[0]}" step="0.5"></label><label class="f">Khá từ<input type="number" id="s-t1" value="${c.t[1]}" step="0.5"></label><label class="f">Đạt từ<input type="number" id="s-t2" value="${c.t[2]}" step="0.5"></label>
+ <label class="f">Lỗi nặng, mất loại Tốt từ<input type="number" id="s-hard" value="${c.hard||0}"></label></div><p class="hint" style="margin:8px 0 0">Điểm tối đa 0 là không giới hạn. Dưới mức Đạt là Chưa đạt. Một lỗi bị trừ từ mức "lỗi nặng" trở lên trong kì thì không xếp Tốt (nhập 0 để bỏ quy tắc này).</p></div>
  <div class="card"><h2 style="margin-top:0">Quyền của cán bộ lớp</h2><p class="hint" style="margin-top:0">Chỉ giáo viên chủ nhiệm thấy và đổi được phần này. Với mỗi vai trò: chọn nhóm mục được ghi, mức xem tổng kết, được sửa, xoá ghi nhận của người khác không, chỉ làm việc với tổ mình hay cả lớp, số ngày ghi lùi (để trống thì theo mức chung) và số ngày giữ đăng nhập. Xếp loại cả năm chỉ giáo viên chủ nhiệm xem. Mọi thay đổi đều được ghi ở thẻ Lịch sử.</p>
  <div class="form" style="margin-bottom:12px"><label class="f">Mức chung: được ghi lùi tối đa (ngày)<input type="number" id="s-days" value="${c.days}" min="0" max="60"></label></div>
  <div class="roles">${RKs().map(r=>roleCard(r,(c.roles||{})[r]||{g:['*'],xem:'tuan',sua:false})).join('')}</div><div class="bar" style="margin:12px 0 0"><button type="button" class="btn" id="addrole">+ Thêm vai trò</button><span class="hint">Ví dụ: Lớp phó lao động, Thủ quỹ. Thêm xong bấm Lưu cài đặt.</span></div></div>
