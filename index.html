@@ -17,6 +17,7 @@
 :root{--bg:#f4f3f9;--card:#fff;--ink:#1c1830;--mut:#6c6785;--line:#e7e3f1;--tim:#5131c4;--tim2:#7b5cf0;--timbg:#efeafe;--red:#d0312d;--redbg:#fdeceb;--grn:#0f8a5c;--grnbg:#e4f6ee;--amb:#a76a00;--ambbg:#fff3d9;--sh:0 1px 2px rgba(30,15,80,.05),0 6px 20px rgba(30,15,80,.06);--r:16px}
 @media(prefers-color-scheme:dark){:root{--bg:#0f0d17;--card:#1a1726;--ink:#ece9f7;--mut:#a29cba;--line:#2b2740;--tim:#a48bff;--tim2:#c2b2ff;--timbg:#2a2148;--red:#ff7a70;--redbg:#3a1b1d;--grn:#4fd39b;--grnbg:#132e25;--amb:#f0bf55;--ambbg:#3a2f12;--sh:0 1px 2px rgba(0,0,0,.3),0 6px 20px rgba(0,0,0,.25)}}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:15.5px/1.5 "Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
 button,input,select,textarea{font:inherit;color:inherit}
@@ -204,6 +205,7 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:13.5px;color:var(--
  .cat{grid-template-columns:minmax(0,1fr) 72px 44px;padding-bottom:10px;border-bottom:1px solid var(--line)}.cat input:first-child{grid-column:1/-1}
  .stats .stat b{font-size:19px}
  .datebox{flex:1}.datelbl{flex:1;text-align:center}
+ .daybar>input[type=search]{flex-basis:100%!important}
  .bar .datelbl{flex:1;font-size:15px;text-align:center}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
@@ -235,7 +237,7 @@ const RL=['Tốt','Khá','Đạt','Chưa đạt'];
 const fold=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[đĐ]/g,'d').toLowerCase();
 const TK='so-nenep-token';
 const IC={ghi:'<path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',tk:'<path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/>',hs:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',tkh:'<circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.7 12.3L21 2M16 7l3 3M18 5l2 2"/>',cd:'<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',rf:'<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>',lo:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/>',l:'<path d="M15 18l-6-6 6-6"/>',r:'<path d="M9 18l6-6-6-6"/>',ok:'<path d="M20 6L9 17l-5-5"/>',dl:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/>',lv:'<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>',ed:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>'};
-IC.me=IC.tk;
+IC.me=IC.tk;IC.app='<rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M12 6.5v7M9 10.5l3 3 3-3"/><path d="M10.5 18h3"/>';
 const ico=k=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg>`;
 const AVC=['#7b5cf0','#e0607e','#2f9e8f','#e08a2c','#3b82c4','#9a5bd1','#4c9a3f','#c2546b'];
 const initials=n=>{const w=String(n).trim().split(/\s+/);return(w[w.length-1]||'?')[0].toUpperCase()};
@@ -272,6 +274,23 @@ function out(){token=null;try{localStorage.removeItem(TK)}catch(e){}D=null;ACC=n
 let tt;function toast(msg,act){clearTimeout(tt);document.querySelectorAll('.toast').forEach(x=>x.remove());const l=document.createElement('div');l.className='toast';l.innerHTML=`<span>${esc(msg)}</span>`+(act?'<button>Hoàn tác</button>':'');document.body.append(l);if(act)l.querySelector('button').onclick=()=>{act();l.remove()};tt=setTimeout(()=>l.remove(),act?6000:3500)}
 function modal(html,bind){const L=$('#layer');L.innerHTML=`<div class="ov"><div class="dlg" role="dialog" aria-modal="true">${html}<div class="bar" style="justify-content:flex-end;margin:14px 0 0"><button class="btn" data-close>Đóng</button></div></div></div>`;const ov=L.firstChild;ov.onclick=e=>{if(e.target===ov||e.target.closest('[data-close]'))L.innerHTML=''};bind&&bind(ov)}
 
+/* ---------- cài ứng dụng ---------- */
+let BIP=null;
+const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const isIOS=()=>/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const instBtns=()=>document.querySelectorAll('[data-inst]').forEach(b=>b.hidden=standalone());
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();BIP=e;instBtns()});
+addEventListener('appinstalled',()=>{BIP=null;instBtns();toast('Đã cài ứng dụng, mở từ biểu tượng Sổ nề nếp trên màn hình')});
+document.addEventListener('click',e=>{if(e.target.closest('[data-inst]'))install()});
+async function install(){
+ if(BIP){const p=BIP;BIP=null;p.prompt();try{await p.userChoice}catch(e){}instBtns();return}
+ const inApp=/FBAN|FBAV|Zalo|Instagram|Line\//i.test(navigator.userAgent);
+ const step=(n,t)=>`<li style="margin:6px 0"><b>${n}.</b> ${t}</li>`;
+ modal(`<h3>Cài Sổ nề nếp lên máy</h3>${inApp?'<p class="neg">Bạn đang mở trong Zalo hoặc Facebook. Hãy bấm dấu ba chấm và chọn "Mở bằng trình duyệt" trước, rồi làm theo các bước dưới.</p>':''}
+ ${isIOS()?`<p class="hint" style="margin:0 0 6px">Trên iPhone, iPad (dùng Safari):</p><ol style="list-style:none;padding:0;margin:0">${step(1,'Mở trang này bằng <b>Safari</b>.')}${step(2,'Bấm nút <b>Chia sẻ</b> (ô vuông có mũi tên lên) ở thanh dưới.')}${step(3,'Kéo xuống, chọn <b>Thêm vào MH chính</b>.')}${step(4,'Bấm <b>Thêm</b>. Biểu tượng Sổ nề nếp sẽ hiện trên màn hình.')}</ol>`
+ :`<p class="hint" style="margin:0 0 6px">Trên điện thoại Android (Chrome) hoặc máy tính (Chrome, Edge):</p><ol style="list-style:none;padding:0;margin:0">${step(1,'Bấm nút <b>⋮</b> (ba chấm) ở góc trên trình duyệt.')}${step(2,'Chọn <b>Cài đặt ứng dụng</b> hoặc <b>Thêm vào màn hình chính</b>.')}${step(3,'Bấm <b>Cài đặt</b>. Ứng dụng sẽ mở riêng như một app.')}</ol><p class="hint">Trên máy tính, có thể bấm biểu tượng cài đặt ở cuối thanh địa chỉ.</p>`}`)}
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+
 /* ---------- đăng nhập ---------- */
 const LOGO='<div class="logo"><img src="icon-192.png" alt=""><div><b>Sổ nề nếp</b><span>Lớp chủ nhiệm</span></div></div>';
 function loginView(msg){
@@ -279,7 +298,8 @@ function loginView(msg){
  $('#main').innerHTML=`<form class="login" id="lf">${LOGO}<h2>Đăng nhập</h2><p class="hint" style="margin:0">Tài khoản do giáo viên chủ nhiệm cấp. Học sinh đăng nhập bằng mã trên phiếu thầy cô phát (ví dụ hs012).</p>
  <label class="f">Tên đăng nhập<input type="text" id="lu" autocomplete="username" autocapitalize="none" required></label>
  <label class="f">Mã PIN<input type="password" id="lp" inputmode="numeric" autocomplete="current-password" required></label>
- ${msg?`<p class="neg" style="margin:10px 0 0">${esc(msg)}</p>`:''}<button class="btn pri" style="width:100%;margin-top:16px">Đăng nhập</button></form>`;
+ ${msg?`<p class="neg" style="margin:10px 0 0">${esc(msg)}</p>`:''}<button class="btn pri" style="width:100%;margin-top:16px">Đăng nhập</button>
+ <button type="button" class="btn" data-inst ${standalone()?'hidden':''} style="width:100%;margin-top:10px">${ico('app')}Cài ứng dụng lên máy</button></form>`;
  $('#lf').onsubmit=async e=>{e.preventDefault();const b=e.target.querySelector('button');b.disabled=true;b.textContent='Đang đăng nhập…';
   try{const r=await api('login',$('#lu').value,$('#lp').value);token=r.token;try{localStorage.setItem(TK,token)}catch(x){}await load()}catch(err){loginView(err.message)}}}
 async function load(){
@@ -341,7 +361,7 @@ function render(){
  if(!D)return;
  document.body.classList.remove('guest');
  $('#cls').textContent=C().cls;$('#sy').textContent=`Năm học ${C().sy}–${C().sy+1}`+(isHS()?'':` · ${roster().length} HS`);document.title=`${C().cls} · Sổ nề nếp`;
- $('#who').innerHTML=`<div class="av">${esc(initials(D.me.name))}</div><div class="who"><b>${esc(D.me.name)}</b><span>${esc(roleName(D.me.role,D.me.to))}</span></div><button class="ib" id="rf" title="Tải lại dữ liệu" aria-label="Tải lại dữ liệu">${ico('rf')}</button><button class="ib" id="lo" title="Đăng xuất" aria-label="Đăng xuất">${ico('lo')}</button>`;
+ $('#who').innerHTML=`<div class="av">${esc(initials(D.me.name))}</div><div class="who"><b>${esc(D.me.name)}</b><span>${esc(roleName(D.me.role,D.me.to))}</span></div><button class="ib" data-inst ${standalone()?'hidden':''} title="Cài ứng dụng" aria-label="Cài ứng dụng">${ico('app')}</button><button class="ib" id="rf" title="Tải lại dữ liệu" aria-label="Tải lại dữ liệu">${ico('rf')}</button><button class="ib" id="lo" title="Đăng xuất" aria-label="Đăng xuất">${ico('lo')}</button>`;
  $('#lo').onclick=async()=>{try{await api('logout',token)}catch(e){}out()};$('#rf').onclick=()=>{AUD=null;ACC=null;load()};
  const T=isHS()?[['me','Kết quả của em']]:[['ghi','Ghi nhận'],...(cbTypes().length?[['tk','Tổng kết']]:[]),...(isGV()?[['hs','Học sinh'],['tkh','Tài khoản'],['lv','Lịch sử'],['cd','Cài đặt']]:[])];
  if(!T.some(x=>x[0]===tab))tab=T[0][0];
