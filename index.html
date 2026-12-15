@@ -148,6 +148,11 @@ details.more summary{cursor:pointer;color:var(--tim);font-size:13px;margin-top:4
 .seg{display:inline-flex;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px;gap:2px;box-shadow:var(--sh)}
 .seg button{border:0;background:none;border-radius:10px;padding:8px 14px;min-height:40px;font-weight:500;color:var(--mut)}
 .seg button[aria-pressed=true]{background:var(--tim);color:#fff}
+.seg label{display:flex;align-items:center;gap:6px;border-radius:10px;padding:8px 14px;min-height:40px;font-weight:500;color:var(--mut);cursor:pointer}.seg label input{position:absolute;opacity:0;pointer-events:none}
+.seg label:has(input:checked){background:var(--tim);color:#fff}.seg label:has(input:focus-visible){outline:2px solid var(--tim);outline-offset:2px}
+.wkt{display:grid;gap:8px;max-height:420px;overflow:auto;padding:2px}
+.wkr{display:grid;grid-template-columns:110px minmax(0,1fr) minmax(0,1fr) 44px;gap:8px;align-items:end}.wkr label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mut)}.wkr input{width:100%}
+@media(max-width:560px){.wkr{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px 8px;padding-bottom:10px;border-bottom:1px solid var(--line)}.wkr label{order:2}.wkr label:first-child{order:0;max-width:110px}.wkr .x{order:1;justify-self:end}}
 .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:14px 0}
 .kpi{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;box-shadow:var(--sh);position:relative;overflow:hidden}
 .kpi::before{content:"";position:absolute;inset:0 auto 0 0;width:4px}
@@ -390,16 +395,23 @@ function monthRange(y,m){const last=new Date(y,m,0).getDate();return[`${y}-${pad
 /* tuần học: tuần 1 bắt đầu từ cfg.w1, bỏ qua các tuần nghỉ (cfg.off = ngày thứ Hai của tuần nghỉ) */
 const w1c=c=>c.w1?weekRange(c.w1)[0]:weekRange(`${c.sy}-${pad((c.hk1||[9])[0])}-01`)[0];
 const w1=()=>w1c(C());
-const isOffC=(d,c)=>(c.off||[]).includes(weekRange(d)[0]);
+/* tuần tự đặt: cfg.wkm bật thì dùng bảng cfg.wk [{n,a,b}]; ngày không thuộc tuần nào không được đánh số, không tính điểm */
+const CWK=c=>c.wkm?(c.wk||[]).filter(w=>w.a&&w.b&&w.b>=w.a).slice().sort((x,y)=>x.a<y.a?-1:1):[];
+function wkC(d,c){const L=CWK(c);if(!L.length){const[a,b]=weekRange(d);return{a,b,n:wnumMon(d,c)}}
+ let p=null,q=null;for(const w of L){if(d>=w.a&&d<=w.b)return{a:w.a,b:w.b,n:+w.n||null};if(w.b<d)p=w;else if(!q&&w.a>d)q=w}
+ let[a,b]=weekRange(d);if(p&&p.b>=a)a=addD(p.b,1);if(q&&q.a<=b)b=addD(q.a,-1);return{a,b,n:null,gap:1}}
+const wkR=d=>{const w=wkC(d,C());return[w.a,w.b]};
+const isOffC=(d,c)=>CWK(c).length?wkC(d,c).n==null:(c.off||[]).includes(weekRange(d)[0]);
 const isOff=d=>isOffC(d,C());
-function wnumC(d,c){const m=weekRange(d)[0],s=w1c(c);if(m<s||isOffC(m,c))return null;let n=0;for(let x=s;x<=m;x=addD(x,7))if(!isOffC(x,c))n++;return n}
+const wnumC=(d,c)=>wkC(d,c).n;
+function wnumMon(d,c){const m=weekRange(d)[0],s=w1c(c);if(m<s||isOffC(m,c))return null;let n=0;for(let x=s;x<=m;x=addD(x,7))if(!isOffC(x,c))n++;return n}
 const wnum=d=>wnumC(d,C());
 function weekRange(a){const d=pd(a),w=(d.getDay()+6)%7;const s=addD(a,-w);return[s,addD(s,6)]}
 function hkMonths(n){return(n===1?C().hk1:C().hk2).map(m=>monthRange(myear(m),m))}
 function hkRange(n){const ms=hkMonths(n),r=[ms[0][0],ms[ms.length-1][1]],h=C().hk2d;if(h){if(n===1)r[1]=addD(h,-1);else r[0]=h}return r}
 function sumBy(list){const o={};for(const e of list){const r=o[e.s]||(o[e.s]={v:0,minus:0,plus:0,sum:0,worst:0});r.sum+=e.p;if(e.p<0){r.v++;r.minus+=e.p;r.worst=Math.min(r.worst,e.p)}else r.plus+=e.p}return o}
 function firstDay(){let f=D.first||null;for(const e of D.entries)if(!f||e.d<f)f=e.d;return f}
-function weeksIn(from,to){const f=firstDay();if(!f)return[];const fw=weekRange(f)[0];let m=weekRange(from)[0];if(m<from)m=addD(m,7);const o=[];for(;m<=to&&m<=TODAY;m=addD(m,7))if(m>=fw&&!isOff(m))o.push([m,addD(m,6)]);return o}
+function weeksIn(from,to){const f=firstDay();if(!f)return[];const L=CWK(C());if(L.length)return L.filter(w=>w.a>=from&&w.a<=to&&w.a<=TODAY&&w.b>=f).map(w=>[w.a,w.b]);const fw=weekRange(f)[0];let m=weekRange(from)[0];if(m<from)m=addD(m,7);const o=[];for(;m<=to&&m<=TODAY;m=addD(m,7))if(m>=fw&&!isOff(m))o.push([m,addD(m,6)]);return o}
 function scoreWeeks(ws){
  if(!ws.length)return null;const per=ws.map(([a,b])=>sumBy(ents(a,b))),tot=sumBy(ents(ws[0][0],ws[ws.length-1][1]));
  const o={};for(const s of roster(true)){const sc=per.reduce((t,p)=>t+C().base+(p[s.id]?.sum||0),0)/per.length;const a=tot[s.id]||{v:0,minus:0,plus:0,worst:0};let r=rate(sc);const cut=C().hard>0&&a.worst<=-C().hard&&r===0;if(cut)r=1;o[s.id]={...a,score:rnd(sc),r,cut}}
@@ -409,10 +421,10 @@ const hkScore=n=>scoreRange(...hkRange(n));
 function summarize(){
  const t=rp.type;let from,to,rows={},label,note='',ws=[];
  if(t==='week'||t==='month'){
-  [from,to]=t==='week'?weekRange(rp.a):monthRange(+rp.a.slice(0,4),+rp.a.slice(5,7));
+  [from,to]=t==='week'?wkR(rp.a):monthRange(+rp.a.slice(0,4),+rp.a.slice(5,7));
   ws=t==='week'?(from<=TODAY?[[from,to]]:[]):weeksIn(from,to);rows=scoreWeeks(ws)||{};
-  label=t==='week'?`${wnum(from)?'Tuần '+wnum(from):isOff(from)?'Tuần nghỉ':'Tuần'} (${dm(from)} – ${dmy(to)})`:`Tháng ${+rp.a.slice(5,7)}/${rp.a.slice(0,4)}`;
-  note=t==='week'?`Điểm tuần = ${C().base} + điểm cộng − điểm trừ.`:(ws.length?`Điểm tháng = trung bình ${ws.length} tuần (tuần tính vào tháng chứa ngày thứ Hai).`:'Tháng này chưa có tuần nào được ghi sổ.');
+  label=t==='week'?`${wnum(from)?'Tuần '+wnum(from):isOff(from)?(CWK(C()).length?'Ngoài các tuần đã đặt':'Tuần nghỉ'):'Tuần'} (${dm(from)} – ${dmy(to)})`:`Tháng ${+rp.a.slice(5,7)}/${rp.a.slice(0,4)}`;
+  note=t==='week'?`${isOff(from)&&CWK(C()).length?'Những ngày này không thuộc tuần nào đã đặt nên không tính vào điểm tháng, học kì. ':''}Điểm tuần = ${C().base} + điểm cộng − điểm trừ.`:(ws.length?`Điểm tháng = trung bình ${ws.length} tuần (tuần tính vào tháng chứa ngày bắt đầu tuần).`:'Tháng này chưa có tuần nào được ghi sổ.');
  }else if(t==='hk1'||t==='hk2'){
   const n=t==='hk1'?1:2;[from,to]=hkRange(n);ws=weeksIn(from,to);rows=scoreWeeks(ws)||{};label=`Học kì ${n===1?'I':'II'} (${C().sy}–${C().sy+1})`;
   note=ws.length?`Điểm học kì = trung bình ${ws.length} tuần đã ghi sổ trong học kì.`:'Học kì này chưa bắt đầu hoặc chưa có dữ liệu.';
@@ -445,7 +457,7 @@ function render(){
 /* ---------- Ghi nhận ---------- */
 function vGhi(){
  const st=roster(),N=stt(),dE=D.entries.filter(e=>e.d===day),tod={};dE.forEach(e=>tod[e.s]=(tod[e.s]||0)+e.p);
- const [wa,wb]=weekRange(day),wn=wnum(day),wk=sumBy(ents(wa,wb)),ql=fold(q.trim());
+ const [wa,wb]=wkR(day),wn=wnum(day),wk=sumBy(ents(wa,wb)),ql=fold(q.trim());
  if(!st.length)return emptyBox('hs','Sổ chưa có học sinh',isGV()?'Dán danh sách lớp một lần là dùng được ngay. Có thể sao chép cả cột họ tên từ Excel.':'Giáo viên chủ nhiệm chưa nhập danh sách lớp.',isGV()?'<button class="btn pri" data-go="hs">Thêm danh sách lớp</button>':'');
  const minD=isGV()?'':addD(TODAY,-rdays()),cats=D.cats.filter(c=>canG(c.g)),dis=sel.size?'':'disabled',groups=[...new Set(cats.map(c=>c.g))];
  const chip=c=>`<button class="chip ${c.p<0?'v':'b'}" data-c="${esc(c.id)}" ${dis}>${esc(c.n)}<b>${sg(c.p)}</b></button>`;
@@ -518,7 +530,7 @@ function vTk(){
 function bTk(M){
  M.querySelectorAll('[data-rt]').forEach(b=>b.onclick=()=>{rp.type=b.dataset.rt;render()});
  M.querySelectorAll('[data-sort]').forEach(b=>b.onclick=()=>{sortBy=b.dataset.sort;render()});
- M.querySelectorAll('[data-mv]').forEach(b=>b.onclick=()=>{const n=+b.dataset.mv;if(rp.type==='week')rp.a=addD(rp.a,7*n);else{const d=pd(rp.a);d.setDate(1);d.setMonth(d.getMonth()+n);rp.a=ymd(d)}render()});
+ M.querySelectorAll('[data-mv]').forEach(b=>b.onclick=()=>{const n=+b.dataset.mv;if(rp.type==='week'){const[a,b]=wkR(rp.a);rp.a=n>0?addD(b,1):addD(a,-1)}else{const d=pd(rp.a);d.setDate(1);d.setMonth(d.getMonth()+n);rp.a=ymd(d)}render()});
  M.querySelectorAll('[data-st]').forEach(r=>r.onclick=()=>detail(r.dataset.st));
  const ex=M.querySelector('#exp');ex&&(ex.onclick=async()=>{const R=summarize(),N=stt(),isY=rp.type==='year';
   const rows=[[`${C().cls} – Tổng kết nề nếp`],[R.label],[],['STT','Họ và tên','Số lỗi','Điểm trừ','Điểm cộng',...(isY?['HK I','HK II']:[]),'Điểm','Xếp loại'],
@@ -590,7 +602,7 @@ function bMe(M){
  M.querySelector('[data-mypin]')?.addEventListener('click',myPin);
  M.querySelector('[data-myph]')?.addEventListener('click',()=>photoModal(D.students[0].id));
  M.querySelectorAll('[data-rt]').forEach(b=>b.onclick=()=>{rp.type=b.dataset.rt;render()});
- M.querySelectorAll('[data-mv]').forEach(b=>b.onclick=()=>{const n=+b.dataset.mv;if(rp.type==='week')rp.a=addD(rp.a,7*n);else{const d=pd(rp.a);d.setDate(1);d.setMonth(d.getMonth()+n);rp.a=ymd(d)}render()})}
+ M.querySelectorAll('[data-mv]').forEach(b=>b.onclick=()=>{const n=+b.dataset.mv;if(rp.type==='week'){const[a,b]=wkR(rp.a);rp.a=n>0?addD(b,1):addD(a,-1)}else{const d=pd(rp.a);d.setDate(1);d.setMonth(d.getMonth()+n);rp.a=ymd(d)}render()})}
 
 /* ---------- Học sinh (GVCN) ---------- */
 function vHs(){const st=roster(true),N=stt();
@@ -655,11 +667,14 @@ function vCd(){const c=C();
  <label class="f">Tháng thuộc học kì I<input type="text" id="s-hk1" value="${c.hk1.join(', ')}"></label><label class="f">Tháng thuộc học kì II<input type="text" id="s-hk2" value="${c.hk2.join(', ')}"></label>
  <label class="f" style="flex-direction:row;align-items:center;gap:8px;color:var(--ink);min-height:46px"><input type="checkbox" id="s-hsanh" ${c.hsanh!==false?'checked':''}> Cho học sinh tự đổi ảnh đại diện của mình</label></div></div>
  <div class="card"><h2 style="margin-top:0">Tuần học</h2><p class="hint" style="margin-top:0">Đánh số tuần cho khớp kế hoạch nhà trường. Tuần nghỉ (Tết, nghỉ giữa kì…) không được đánh số và không tính vào điểm trung bình tháng, học kì.</p>
- <div class="form"><label class="f">Ngày bắt đầu tuần 1<input type="date" id="s-w1" value="${w1()}"></label>
- <label class="f">Tuần này là tuần số<span style="display:flex;gap:8px"><input type="number" id="s-wnow" min="1" max="60" value="${wnum(TODAY)??''}"><button type="button" class="btn" id="s-wset">Áp dụng</button></span></label>
- <label class="f">Ngày bắt đầu học kì II<input type="date" id="s-hk2d" value="${c.hk2d||''}"></label>
+ <div class="seg" role="radiogroup" style="margin-bottom:12px"><label><input type="radio" name="wkm" value="0" ${c.wkm?'':'checked'}> Tự động (thứ Hai đến Chủ nhật)</label><label><input type="radio" name="wkm" value="1" ${c.wkm?'checked':''}> Tự đặt từng tuần</label></div>
+ <div id="wk-auto"><div class="form"><label class="f">Ngày bắt đầu tuần 1<input type="date" id="s-w1" value="${w1()}"></label>
+ <label class="f">Tuần này là tuần số<span style="display:flex;gap:8px"><input type="number" id="s-wnow" min="1" max="60" value="${wnumMon(TODAY,C())??''}"><button type="button" class="btn" id="s-wset">Áp dụng</button></span></label>
  <label class="f">Thêm tuần nghỉ<span style="display:flex;gap:8px"><input type="date" id="s-offd" style="flex:1"><button type="button" class="btn" id="s-offadd">Thêm</button></span></label></div>
- <p class="hint" style="margin:8px 0 0">Gõ số tuần hiện tại là trang tự tính ngày bắt đầu tuần 1. Ngày bắt đầu học kì II để trống thì chia học kì theo tháng. Tuần nghỉ: chọn một ngày bất kì trong tuần đó rồi bấm Thêm.</p><div class="chips" id="s-offs" style="margin-top:10px"></div>
+ <p class="hint" style="margin:8px 0 0">Gõ số tuần hiện tại là trang tự tính ngày bắt đầu tuần 1. Tuần nghỉ: chọn một ngày bất kì trong tuần đó rồi bấm Thêm.</p><div class="chips" id="s-offs" style="margin-top:10px"></div></div>
+ <div id="wk-own"><p class="hint" style="margin-top:0">Mỗi dòng là một tuần: số tuần, ngày bắt đầu, ngày kết thúc, đặt tuỳ ý theo kế hoạch nhà trường (không cần bắt đầu từ thứ Hai, tuần dài ngắn tuỳ ý). Ngày không nằm trong tuần nào thì coi như nghỉ, không tính điểm trung bình.</p>
+ <div class="wkt" id="s-wk"></div><div class="bar" style="margin-top:10px"><button type="button" class="btn" id="s-wkadd">+ Thêm tuần</button><button type="button" class="btn" id="s-wkfill">Lấy theo lịch tự động</button></div></div>
+ <div class="form" style="margin-top:12px"><label class="f">Ngày bắt đầu học kì II<input type="date" id="s-hk2d" value="${c.hk2d||''}"></label></div><p class="hint" style="margin:6px 0 0">Để trống thì chia học kì theo tháng. Tuần thuộc học kì chứa ngày bắt đầu của tuần.</p>
  <details class="more" open><summary>Xem trước các tuần</summary><div class="scroll" style="max-height:320px;margin-top:8px"><table><thead><tr><th class="n">Tuần</th><th>Từ ngày – đến ngày</th><th>Học kì</th></tr></thead><tbody id="s-wprev"></tbody></table></div></details></div>
  <div class="card"><h2 style="margin-top:0">Thang điểm và xếp loại</h2><p class="hint">Theo quy định chấm thi đua của trường: điểm tuần = điểm gốc + điểm cộng − điểm trừ; điểm tháng, học kì là trung bình các tuần. Mức xếp loại học sinh là quy đổi của sổ, sửa được.</p><div class="form">
  <label class="f">Điểm gốc mỗi tuần<input type="number" id="s-base" value="${c.base}"></label><label class="f">Điểm tối đa mỗi tuần<input type="number" id="s-max" value="${c.max||0}"></label>
@@ -675,22 +690,36 @@ function vCd(){const c=C();
  <div class="card"><h2 style="margin-top:0">Sao lưu</h2><p class="hint">Dữ liệu nằm trên Supabase. Nên tải bản Excel toàn bộ ghi nhận cuối mỗi tháng để lưu trữ.</p><button class="btn" id="bk">Tải toàn bộ dữ liệu (Excel)</button></div>`}
 let CW=null;
 function bCd(M){
- CW={off:[...(C().off||[])]};
- const wc=()=>({...C(),w1:M.querySelector('#s-w1').value,off:CW.off,hk2d:M.querySelector('#s-hk2d').value,hk1:[...new Set(M.querySelector('#s-hk1').value.split(/[^0-9]+/).map(Number).filter(m=>m>=1&&m<=12))],hk2:[...new Set(M.querySelector('#s-hk2').value.split(/[^0-9]+/).map(Number).filter(m=>m>=1&&m<=12))],sy:+M.querySelector('#s-sy').value||C().sy});
- const wprev=()=>{const c=wc(),s0=w1c(c),l2=(c.hk2||[5])[c.hk2.length-1]||5,end=`${c.sy+1}-${pad(l2)}-${pad(new Date(c.sy+1,l2,0).getDate())}`,h2=c.hk2d||`${c.sy+1}-${pad((c.hk2||[1])[0])}-01`,rows=[];
-  for(let m=s0;m<=end&&rows.length<70;m=addD(m,7)){const n=wnumC(m,c),cur=m===weekRange(TODAY)[0];rows.push(`<tr${cur?' style="font-weight:700"':''}><td class="n">${n??'<span class="hint">nghỉ</span>'}</td><td>${dm(m)} – ${dmy(addD(m,6))}${cur?' <span class="act">tuần này</span>':''}</td><td>${n?(m>=weekRange(h2)[0]?'HK II':'HK I'):'<span class="neg">Tuần nghỉ</span>'}</td></tr>`)}
+ CW={off:[...(C().off||[])],wkm:!!C().wkm,wk:(C().wk||[]).map(w=>({...w}))};
+ const wkRow=w=>`<div class="wkr"><label>Tuần<input type="number" data-wn min="1" max="99" value="${w.n??''}"></label><label>Từ<input type="date" data-wa value="${w.a||''}"></label><label>Đến<input type="date" data-wb value="${w.b||''}"></label><button type="button" class="x" data-wkx aria-label="Xoá tuần">×</button></div>`;
+ const wkRead=()=>[...M.querySelectorAll('#s-wk .wkr')].map(r=>({n:+r.querySelector('[data-wn]').value||null,a:r.querySelector('[data-wa]').value,b:r.querySelector('[data-wb]').value}));
+ const wkDraw=()=>{CW.wk.sort((x,y)=>!x.a?1:!y.a?-1:x.a<y.a?-1:1);M.querySelector('#s-wk').innerHTML=CW.wk.length?CW.wk.map(wkRow).join(''):'<span class="hint">Chưa có tuần nào. Bấm "Lấy theo lịch tự động" để có sẵn cả năm rồi sửa, hoặc "+ Thêm tuần".</span>'};
+ const wkChk=L=>{const v=L.filter(w=>w.a||w.b||w.n);for(const w of v){if(!w.n||!w.a||!w.b)return'Có tuần chưa nhập đủ số tuần, ngày bắt đầu, ngày kết thúc';if(w.b<w.a)return`Tuần ${w.n}: ngày kết thúc trước ngày bắt đầu`}
+  const o=v.slice().sort((x,y)=>x.a<y.a?-1:1);for(let i=1;i<o.length;i++)if(o[i].a<=o[i-1].b)return`Tuần ${o[i-1].n} và tuần ${o[i].n} bị trùng ngày`;
+  const ns=v.map(w=>w.n);if(new Set(ns).size<ns.length)return'Có hai tuần trùng số';return''};
+ const wkMode=()=>{CW.wkm=M.querySelector('[name=wkm]:checked').value==='1';M.querySelector('#wk-auto').hidden=CW.wkm;M.querySelector('#wk-own').hidden=!CW.wkm;wprev()};
+ const wc=()=>({...C(),wkm:CW.wkm,wk:CW.wk,w1:M.querySelector('#s-w1').value,off:CW.off,hk2d:M.querySelector('#s-hk2d').value,hk1:[...new Set(M.querySelector('#s-hk1').value.split(/[^0-9]+/).map(Number).filter(m=>m>=1&&m<=12))],hk2:[...new Set(M.querySelector('#s-hk2').value.split(/[^0-9]+/).map(Number).filter(m=>m>=1&&m<=12))],sy:+M.querySelector('#s-sy').value||C().sy});
+ const wprev=()=>{const c=wc();if(CW.wkm){const L=CWK(c),h2=c.hk2d||`${c.sy+1}-${pad((c.hk2||[1])[0])}-01`;M.querySelector('#s-wprev').innerHTML=L.length?L.map(w=>{const cur=TODAY>=w.a&&TODAY<=w.b;return`<tr${cur?' style="font-weight:700"':''}><td class="n">${w.n??''}</td><td>${dm(w.a)} – ${dmy(w.b)}${cur?' <span class="act">tuần này</span>':''}</td><td>${w.a>=h2?'HK II':'HK I'}</td></tr>`}).join(''):'<tr><td colspan="3" class="hint">Chưa có tuần nào.</td></tr>';return}
+  const s0=w1c(c),l2=(c.hk2||[5])[c.hk2.length-1]||5,end=`${c.sy+1}-${pad(l2)}-${pad(new Date(c.sy+1,l2,0).getDate())}`,h2=c.hk2d||`${c.sy+1}-${pad((c.hk2||[1])[0])}-01`,rows=[];
+  for(let m=s0;m<=end&&rows.length<70;m=addD(m,7)){const n=wnumMon(m,c),cur=m===weekRange(TODAY)[0];rows.push(`<tr${cur?' style="font-weight:700"':''}><td class="n">${n??'<span class="hint">nghỉ</span>'}</td><td>${dm(m)} – ${dmy(addD(m,6))}${cur?' <span class="act">tuần này</span>':''}</td><td>${n?(m>=weekRange(h2)[0]?'HK II':'HK I'):'<span class="neg">Tuần nghỉ</span>'}</td></tr>`)}
   M.querySelector('#s-wprev').innerHTML=rows.join('');
   M.querySelector('#s-offs').innerHTML=CW.off.length?CW.off.slice().sort().map(d=>`<button type="button" class="chip v" data-offx="${d}">Nghỉ tuần ${dm(d)} – ${dm(addD(d,6))}<b>×</b></button>`).join(''):'<span class="hint">Chưa có tuần nghỉ nào.</span>'};
  ['#s-w1','#s-hk2d','#s-hk1','#s-hk2','#s-sy'].forEach(q=>M.querySelector(q).addEventListener('change',wprev));
+ M.querySelectorAll('[name=wkm]').forEach(r=>r.onchange=()=>{if(r.value==='1'&&!CW.wk.length)fillWk();wkMode()});
+ const fillWk=()=>{const c={...wc(),wkm:false},l2=(c.hk2||[5])[c.hk2.length-1]||5,end=`${c.sy+1}-${pad(l2)}-${pad(new Date(c.sy+1,l2,0).getDate())}`;CW.wk=[];for(let m=w1c(c);m<=end&&CW.wk.length<60;m=addD(m,7)){const n=wnumMon(m,c);if(n)CW.wk.push({n,a:m,b:addD(m,6)})}wkDraw()};
+ M.querySelector('#s-wkfill').onclick=()=>{const bt=M.querySelector('#s-wkfill');if(CW.wk.length&&!bt.dataset.ok){bt.dataset.ok=1;bt.textContent='Bấm lần nữa để thay cả bảng';return}delete bt.dataset.ok;bt.textContent='Lấy theo lịch tự động';fillWk();wprev();toast('Đã điền các tuần theo lịch tự động, sửa ngày rồi bấm Lưu cài đặt')};
+ M.querySelector('#s-wkadd').onclick=()=>{CW.wk=wkRead();const l=CW.wk.filter(w=>w.b).sort((x,y)=>x.b<y.b?-1:1).pop(),a=l?addD(l.b,1):weekRange(TODAY)[0];CW.wk.push({n:l?.n?l.n+1:(CW.wk.length+1),a,b:addD(a,6)});wkDraw();wprev();const r=M.querySelectorAll('#s-wk .wkr');r[r.length-1]?.querySelector('[data-wb]').focus()};
+ M.querySelector('#s-wk').addEventListener('click',e=>{const b=e.target.closest('[data-wkx]');if(b){b.parentElement.remove();CW.wk=wkRead();wkDraw();wprev()}});
+ M.querySelector('#s-wk').addEventListener('change',e=>{if(e.target.dataset.wa!==undefined){const r=e.target.closest('.wkr'),bb=r.querySelector('[data-wb]');if(e.target.value&&(!bb.value||bb.value<e.target.value))bb.value=addD(e.target.value,6)}CW.wk=wkRead();wprev()});
  M.querySelector('#s-offadd').onclick=()=>{const d=M.querySelector('#s-offd').value;if(!d)return;const m=weekRange(d)[0];if(!CW.off.includes(m))CW.off.push(m);CW.anchor?anchor(1):wprev()};
  M.querySelector('#s-offs').onclick=e=>{const b=e.target.closest('[data-offx]');if(b){CW.off=CW.off.filter(x=>x!==b.dataset.offx);CW.anchor?anchor(1):wprev()}};
  const anchor=(quiet)=>{const n=CW.anchor;const c=wc();let m=weekRange(TODAY)[0];
   if(isOffC(m,c)){toast('Tuần này đang là tuần nghỉ, hãy bỏ tuần nghỉ trước');return}let k=1;while(k<n){m=addD(m,-7);if(!isOffC(m,c))k++}
   M.querySelector('#s-w1').value=m;wprev();quiet||toast(`Tuần 1 bắt đầu từ ${dmy(m)}. Bấm Lưu cài đặt để áp dụng`)};
  M.querySelector('#s-wset').onclick=()=>{const n=+M.querySelector('#s-wnow').value;if(!(n>=1)){toast('Nhập số tuần');return}CW.anchor=n;anchor()};
- M.querySelector('#s-w1').addEventListener('input',()=>{CW.anchor=null;M.querySelector('#s-wnow').value=wnumC(TODAY,wc())??''});
+ M.querySelector('#s-w1').addEventListener('input',()=>{CW.anchor=null;M.querySelector('#s-wnow').value=wnumMon(TODAY,wc())??''});
  M.querySelector('#s-wnow').addEventListener('change',()=>{const n=+M.querySelector('#s-wnow').value;if(n>=1){CW.anchor=n;anchor()}});
- wprev();
+ wkDraw();wkMode();
  const cats=M.querySelector('#cats');cats.onclick=e=>{const b=e.target.closest('[data-rc]');b&&b.parentElement.remove()};
  const addRow=p=>{cats.insertAdjacentHTML('beforeend',catRow({id:'C'+Date.now().toString(36),g:p<0?'Vi phạm khác':'Điểm cộng',n:'',p}));cats.lastElementChild.querySelectorAll('input')[1].focus()};
  const RL_=M.querySelector('.roles');
@@ -711,8 +740,9 @@ function bCd(M){
  M.querySelector('#school').onclick=()=>{cats.innerHTML=SCHOOL_CATS.map(catRow).join('');toast('Đã điền danh mục theo quy định của trường, bấm Lưu cài đặt để áp dụng')};
  const months=s=>[...new Set(s.split(/[^0-9]+/).map(Number).filter(m=>m>=1&&m<=12))];
  M.querySelector('#savecfg').onclick=async e=>{const v=id=>M.querySelector('#s-'+id).value,n=id=>+v(id);
-  {const wn=+M.querySelector('#s-wnow').value;if(wn>=1&&wn!==wnumC(TODAY,wc())){CW.anchor=wn;anchor(1)}}
-  const cfg={cls:v('cls').trim()||'Lớp chủ nhiệm',sy:n('sy')||C().sy,base:n('base'),max:n('max')||0,hard:n('hard')||0,t:[n('t0'),n('t1'),n('t2')],hk1:months(v('hk1')),hk2:months(v('hk2')),w1:v('w1')||'',hsanh:M.querySelector('#s-hsanh').checked,off:[...CW.off].sort(),hk2d:v('hk2d')||'',days:Math.max(0,n('days')),roles:Object.fromEntries([...M.querySelectorAll('[data-role]')].map(el=>[el.dataset.role,{...(el.querySelector('[data-ten]')?{ten:el.querySelector('[data-ten]').value.trim()}:{}),to:el.querySelector('[data-rto]').checked,phien:Math.min(90,Math.max(1,+el.querySelector('[data-phien]').value||7)),...(el.querySelector('[data-rdays]').value===''?{}:{days:Math.min(60,Math.max(0,+el.querySelector('[data-rdays]').value))}),g:el.querySelector('[data-all]').checked?['*']:[...el.querySelectorAll('[data-g]:checked')].map(x=>x.value),xem:el.querySelector('[data-xem]').value,sua:el.querySelector('[data-sua]').checked}]))};
+  if(CW.wkm){CW.wk=wkRead();const er=wkChk(CW.wk);if(er){toast(er);return}CW.wk=CW.wk.filter(w=>w.n&&w.a&&w.b).sort((x,y)=>x.a<y.a?-1:1);if(!CW.wk.length){toast('Hãy thêm ít nhất một tuần, hoặc chọn Tự động');return}}
+  else{const wn=+M.querySelector('#s-wnow').value;if(wn>=1&&wn!==wnumMon(TODAY,wc())){CW.anchor=wn;anchor(1)}}
+  const cfg={cls:v('cls').trim()||'Lớp chủ nhiệm',sy:n('sy')||C().sy,base:n('base'),max:n('max')||0,hard:n('hard')||0,t:[n('t0'),n('t1'),n('t2')],hk1:months(v('hk1')),hk2:months(v('hk2')),w1:v('w1')||'',hsanh:M.querySelector('#s-hsanh').checked,wkm:CW.wkm,wk:CW.wk.filter(w=>w.n&&w.a&&w.b),off:[...CW.off].sort(),hk2d:v('hk2d')||'',days:Math.max(0,n('days')),roles:Object.fromEntries([...M.querySelectorAll('[data-role]')].map(el=>[el.dataset.role,{...(el.querySelector('[data-ten]')?{ten:el.querySelector('[data-ten]').value.trim()}:{}),to:el.querySelector('[data-rto]').checked,phien:Math.min(90,Math.max(1,+el.querySelector('[data-phien]').value||7)),...(el.querySelector('[data-rdays]').value===''?{}:{days:Math.min(60,Math.max(0,+el.querySelector('[data-rdays]').value))}),g:el.querySelector('[data-all]').checked?['*']:[...el.querySelectorAll('[data-g]:checked')].map(x=>x.value),xem:el.querySelector('[data-xem]').value,sua:el.querySelector('[data-sua]').checked}]))};
   const list=[...cats.children].map(r=>{const i=r.querySelectorAll('input');return{id:r.dataset.id,g:i[0].value.trim(),n:i[1].value.trim(),p:+i[2].value}}).filter(x=>x.n&&x.p);
   if(!cfg.hk1.length||!cfg.hk2.length){toast('Hãy nhập các tháng của mỗi học kì');return}
   if(Object.values(cfg.roles).some(r=>'ten' in r&&!r.ten)){toast('Có vai trò chưa đặt tên');return}
@@ -769,8 +799,8 @@ function diffHtml(b,a){
   for(const[k,y]of B)if(!A.has(k))o.push(['Bỏ',`${y.n} (${sg(y.p)})`]);
   return`<table class="diff">${o.slice(0,60).map(([k,v])=>`<tr><td>${k}</td><td>${esc(v)}</td></tr>`).join('')}${o.length>60?`<tr><td></td><td>… và ${o.length-60} thay đổi khác</td></tr>`:''}</table>`}
  const ks=[...new Set([...Object.keys(b||{}),...Object.keys(a||{})])].filter(k=>!(b&&a)||JSON.stringify(b[k])!==JSON.stringify(a[k])||Object.keys(b).length<=8);
- const RN=k=>({cls:'Tên lớp',sy:'Năm học',base:'Điểm gốc',max:'Điểm tối đa',hard:'Lỗi nặng',t:'Mức xếp loại',hk1:'Tháng HK I',hk2:'Tháng HK II',w1:'Ngày bắt đầu tuần 1',hsanh:'Học sinh tự đổi ảnh',off:'Tuần nghỉ',hk2d:'Ngày bắt đầu HK II',days:'Ngày ghi lùi',roles:'Quyền vai trò'})[k]||k;
- const val=(k,v)=>k==='off'&&Array.isArray(v)?(v.length?v.map(d=>dm(d)+'–'+dm(addD(d,6))).join(', '):'không'):(k==='w1'||k==='hk2d')&&v?dmy(v):k==='Vai trò'&&v?rn(v):k==='roles'&&v?Object.entries(v).map(([r,p])=>`${p.ten||rn(r)}: ${(p.g||[]).includes('*')?'tất cả':(p.g||[]).join(', ')}; xem ${p.xem}${p.sua?'; sửa của người khác':''}`).join(' | '):fv(v);
+ const RN=k=>({cls:'Tên lớp',sy:'Năm học',base:'Điểm gốc',max:'Điểm tối đa',hard:'Lỗi nặng',t:'Mức xếp loại',hk1:'Tháng HK I',hk2:'Tháng HK II',w1:'Ngày bắt đầu tuần 1',hsanh:'Học sinh tự đổi ảnh',wkm:'Tự đặt từng tuần',wk:'Bảng tuần tự đặt',off:'Tuần nghỉ',hk2d:'Ngày bắt đầu HK II',days:'Ngày ghi lùi',roles:'Quyền vai trò'})[k]||k;
+ const val=(k,v)=>k==='wk'&&Array.isArray(v)?(v.length?v.map(w=>`T${w.n}: ${dm(w.a)}–${dm(w.b)}`).join(', '):'không'):k==='off'&&Array.isArray(v)?(v.length?v.map(d=>dm(d)+'–'+dm(addD(d,6))).join(', '):'không'):(k==='w1'||k==='hk2d')&&v?dmy(v):k==='Vai trò'&&v?rn(v):k==='roles'&&v?Object.entries(v).map(([r,p])=>`${p.ten||rn(r)}: ${(p.g||[]).includes('*')?'tất cả':(p.g||[]).join(', ')}; xem ${p.xem}${p.sua?'; sửa của người khác':''}`).join(' | '):fv(v);
  return`<table class="diff"><tr><td></td><td><b>Trước</b></td><td><b>Sau</b></td></tr>${ks.map(k=>{const x=b?.[k],y=a?.[k],ch=b&&a&&JSON.stringify(x)!==JSON.stringify(y);return`<tr class="${ch?'chg':''}"><td>${esc(RN(k))}</td><td>${b?esc(val(k,x)):'—'}</td><td>${a?esc(val(k,y)):'—'}</td></tr>`}).join('')}</table>`}
 function vLv(){
  AF=AF||{from:addD(TODAY,-7),to:TODAY,u:'',act:''};
