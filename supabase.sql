@@ -632,7 +632,7 @@ begin
            order by t desc limit 500) x);
 end $$;
 
--- Xoá lịch sử: chỉ GVCN. p_all = xoá toàn bộ (phải nhập lại mã PIN). Sau khi xoá để lại một dòng ghi lại việc xoá.
+-- Xoá lịch sử: chỉ GVCN. p_all = xoá toàn bộ (phải nhập lại mã PIN). Không để lại dòng ghi việc xoá (thầy yêu cầu).
 create or replace function del_audit(tok uuid, p_ids bigint[], p_all boolean, p_pin text) returns json
 language plpgsql security definer set search_path = public, extensions as $$
 declare a accounts := _auth(tok, true); n int;
@@ -645,7 +645,6 @@ begin
   if coalesce(p_all, false) then delete from audit where true; else delete from audit where id = any(p_ids); end if;
   get diagnostics n = row_count;
   perform set_config('snn.audit_del', 'off', true);
-  perform _log(a, 'Xoá lịch sử', null, case when coalesce(p_all, false) then 'Xoá toàn bộ, ' else 'Xoá ' end || n || ' dòng', null, null);
   return json_build_object('n', n);
 end $$;
 

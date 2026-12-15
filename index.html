@@ -790,7 +790,7 @@ function bAcc(M){if(!ACC)return;
 
 /* ---------- Lịch sử (GVCN) ---------- */
 let AUD=null,AF=null;
-const ACTS=['Xoá lịch sử','Tự đổi mã PIN','Cấp PIN học sinh','Sửa thông tin học sinh','Thêm ghi nhận','Sửa ghi nhận','Xoá ghi nhận','Thêm học sinh','Sửa học sinh','Tạo tài khoản','Sửa tài khoản','Sửa cài đặt','Sửa danh mục','Đăng nhập','Đăng nhập sai','Đăng nhập bị chặn','Tạo sổ'];
+const ACTS=['Tự đổi mã PIN','Cấp PIN học sinh','Sửa thông tin học sinh','Thêm ghi nhận','Sửa ghi nhận','Xoá ghi nhận','Thêm học sinh','Sửa học sinh','Tạo tài khoản','Sửa tài khoản','Sửa cài đặt','Sửa danh mục','Đăng nhập','Đăng nhập sai','Đăng nhập bị chặn','Tạo sổ'];
 const actCls=a=>/^Xoá/.test(a)?'del':/sai|chặn/.test(a)?'bad':/^(Thêm|Tạo)/.test(a)?'add':/^Sửa/.test(a)?'edit':'in';
 const hm=t=>{const d=new Date(t);return pad(d.getHours())+':'+pad(d.getMinutes())+' '+dmy(ymd(d))};
 const fv=v=>v==null||v===''?'—':typeof v==='boolean'?(v?'Có':'Không'):typeof v==='object'?JSON.stringify(v):String(v);
@@ -815,7 +815,7 @@ function vLv(){
  ${AUD.length?`<ul class="log">${AUD.map(x=>`<li style="align-items:flex-start"><input type="checkbox" class="lvck" data-lv="${x.id}" aria-label="Chọn dòng này" style="margin-top:4px"><span><span class="act ${actCls(x.action)}">${esc(x.action)}</span> <b>${esc(x.name||x.u||'')}</b> <span class="hint">${x.role?esc(x.role==='gv'?'GVCN':rn(x.role)):''}</span>
  ${x.target?`<br>${esc(x.target)}`:''}${x.info?` · <span class="hint">${esc(x.info)}</span>`:''}<br><span class="by">${hm(x.t)}</span>
  ${x.before||x.after?`<details class="more"><summary>Xem trước và sau</summary>${diffHtml(x.before,x.after)}</details>`:''}</span></li>`).join('')}</ul>`:'<div class="card empty" style="padding:22px"><p style="margin:0">Không có thao tác nào trong khoảng này.</p></div>'}
- <p class="hint">Nhật kí này chỉ giáo viên chủ nhiệm xem và xoá được. Cán bộ lớp, học sinh không sửa hay xoá được. Mỗi lần xoá, sổ để lại một dòng "Xoá lịch sử" ghi số dòng đã xoá. Nên bấm Xuất Excel để lưu trước khi xoá.</p>`}
+ <p class="hint">Nhật kí này chỉ giáo viên chủ nhiệm xem và xoá được. Cán bộ lớp, học sinh không sửa hay xoá được. Đã xoá thì không khôi phục được, nên bấm Xuất Excel để lưu trước khi xoá.</p>`}
 function bLv(M){if(!AUD)return;
  const cks=()=>[...M.querySelectorAll('[data-lv]')],picked=()=>cks().filter(c=>c.checked).map(c=>+c.dataset.lv),del=M.querySelector('#lv-del'),all=M.querySelector('#lv-all');
  const upd=()=>{const n=picked().length;if(del){del.disabled=!n;del.textContent=n?`Xoá ${n} mục đã chọn`:'Xoá mục đã chọn'}if(all){all.checked=n&&n===cks().length;all.indeterminate=n>0&&n<cks().length}};
