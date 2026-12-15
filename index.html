@@ -68,7 +68,7 @@ h3{font-size:14.5px;margin:0 0 4px}
 .btn:disabled{opacity:.5;cursor:default}
 .btn.pri{background:linear-gradient(135deg,var(--tim),var(--tim2));border-color:transparent;color:#fff;font-weight:600;box-shadow:0 6px 16px rgba(31,107,80,.28)}
 .btn.sm{min-height:36px;padding:5px 12px;font-size:14px;border-radius:10px}
-.btn.warn{color:var(--red)}
+.btn.warn{color:var(--red)}.btn.warnbg{background:var(--red);border-color:var(--red);color:#fff}.lvall{display:flex;align-items:center;gap:6px;min-height:40px;font-size:14px}
 input[type=text],input[type=number],input[type=date],input[type=search],input[type=password],select,textarea{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:10px 14px;min-height:46px;font-size:16px;transition:border-color .15s,box-shadow .15s}
 input:focus,select:focus,textarea:focus{outline:none;border-color:var(--tim2);box-shadow:0 0 0 4px var(--timbg)}
 .banner{background:var(--redbg);color:var(--red);border-radius:12px;padding:12px 16px;margin-bottom:14px;font-size:14px}
@@ -314,6 +314,7 @@ const API={
  saveInfo:(t,id,info)=>rpc('save_student_info',{tok:t,p_id:Number(id),p_info:info}),
  importInfo:(t,rows)=>rpc('import_student_info',{tok:t,p_rows:rows}),
  hsSet:(t,id,on)=>rpc('hs_set',{tok:t,p_id:Number(id),p_on:on}),
+ delAudit:(t,ids,all,pin)=>rpc('del_audit',{tok:t,p_ids:ids,p_all:all,p_pin:pin||null}),
  changePin:(t,o,n)=>rpc('change_pin',{tok:t,p_old:o,p_new:n}),
  listAudit:(t,f)=>rpc('list_audit',{tok:t,p_from:f.from||null,p_to:f.to||null,p_u:f.u||'',p_act:f.act||''}),
  listAccounts:t=>rpc('list_accounts',{tok:t}),
@@ -449,7 +450,7 @@ function render(){
  const nav=$('#tabs');nav.hidden=false;nav.innerHTML=T.map(([k,l])=>`<button data-t="${k}" aria-current="${k===tab}">${ico(k)}<span>${l}</span></button>`).join('');
  nav.onclick=e=>{const b=e.target.closest('button');if(b){tab=b.dataset.t;render();scrollTo(0,0)}};
  const M=$('#main'),y=scrollY;
- const H={ghi:['Ghi nhận nề nếp','Chạm vào tên học sinh, rồi chọn lỗi hoặc điểm cộng'],tk:['Tổng kết rèn luyện','Điểm và xếp loại tự tính theo quy định của lớp'],hs:['Học sinh','Danh sách lớp, tự xếp theo tên'],tkh:['Tài khoản','Cấp và quản lí tài khoản cho cán bộ lớp'],cd:['Cài đặt','Thang điểm, quyền của cán bộ lớp và danh mục'],lv:['Lịch sử','Ai đã thêm, sửa, xoá gì và lúc nào. Không ai xoá được nhật kí này'],me:['Kết quả rèn luyện','Điểm, lỗi và xếp loại của em']}[tab];
+ const H={ghi:['Ghi nhận nề nếp','Chạm vào tên học sinh, rồi chọn lỗi hoặc điểm cộng'],tk:['Tổng kết rèn luyện','Điểm và xếp loại tự tính theo quy định của lớp'],hs:['Học sinh','Danh sách lớp, tự xếp theo tên'],tkh:['Tài khoản','Cấp và quản lí tài khoản cho cán bộ lớp'],cd:['Cài đặt','Thang điểm, quyền của cán bộ lớp và danh mục'],lv:['Lịch sử','Ai đã thêm, sửa, xoá gì và lúc nào. Chỉ GVCN xoá được'],me:['Kết quả rèn luyện','Điểm, lỗi và xếp loại của em']}[tab];
  M.innerHTML=`<div class="phead${tab==='cd'?' hasfix':''}"><div><h1>${H[0]}</h1><p>${H[1]}</p></div>${tab==='cd'?`<button class="btn pri savefix" id="savecfg">${ico('ok')}Lưu cài đặt</button>`:''}</div>`+({ghi:vGhi,tk:vTk,hs:vHs,tkh:vAcc,cd:vCd,lv:vLv,me:vMe}[tab])();({ghi:bGhi,tk:bTk,hs:bHs,tkh:bAcc,cd:bCd,lv:bLv,me:bMe}[tab])(M);
  {const sd=document.querySelector('.side');if(sd)document.documentElement.style.setProperty('--toph',sd.getBoundingClientRect().height+'px')}
  document.body.classList.toggle('sheeton',tab==='ghi'&&sel.size>0);scrollTo(0,y)}
@@ -789,7 +790,7 @@ function bAcc(M){if(!ACC)return;
 
 /* ---------- Lịch sử (GVCN) ---------- */
 let AUD=null,AF=null;
-const ACTS=['Tự đổi mã PIN','Cấp PIN học sinh','Sửa thông tin học sinh','Thêm ghi nhận','Sửa ghi nhận','Xoá ghi nhận','Thêm học sinh','Sửa học sinh','Tạo tài khoản','Sửa tài khoản','Sửa cài đặt','Sửa danh mục','Đăng nhập','Đăng nhập sai','Đăng nhập bị chặn','Tạo sổ'];
+const ACTS=['Xoá lịch sử','Tự đổi mã PIN','Cấp PIN học sinh','Sửa thông tin học sinh','Thêm ghi nhận','Sửa ghi nhận','Xoá ghi nhận','Thêm học sinh','Sửa học sinh','Tạo tài khoản','Sửa tài khoản','Sửa cài đặt','Sửa danh mục','Đăng nhập','Đăng nhập sai','Đăng nhập bị chặn','Tạo sổ'];
 const actCls=a=>/^Xoá/.test(a)?'del':/sai|chặn/.test(a)?'bad':/^(Thêm|Tạo)/.test(a)?'add':/^Sửa/.test(a)?'edit':'in';
 const hm=t=>{const d=new Date(t);return pad(d.getHours())+':'+pad(d.getMinutes())+' '+dmy(ymd(d))};
 const fv=v=>v==null||v===''?'—':typeof v==='boolean'?(v?'Có':'Không'):typeof v==='object'?JSON.stringify(v):String(v);
@@ -810,12 +811,23 @@ function vLv(){
  <label class="f">Từ ngày<input type="date" id="lf-from" value="${AF.from}"></label><label class="f">Đến ngày<input type="date" id="lf-to" value="${AF.to}"></label>
  <label class="f">Người thực hiện<select id="lf-u"><option value="">Tất cả</option>${ppl.map(a=>`<option value="${esc(a.u)}" ${AF.u===a.u?'selected':''}>${esc(a.name)} (${esc(a.role==='gv'?'GVCN':roleName(a.role,a.to))})</option>`).join('')}</select></label>
  <label class="f">Thao tác<select id="lf-act"><option value="">Tất cả</option>${ACTS.map(x=>`<option ${AF.act===x?'selected':''}>${x}</option>`).join('')}</select></label></div>
- <div class="bar" style="margin-top:10px"><button class="btn" id="lf-x">${ico('dl')}Xuất Excel</button><span class="hint">${AUD.length} lượt${AUD.length>=500?' (hiện 500 lượt mới nhất, hãy thu hẹp ngày)':''}</span></div></div>
- ${AUD.length?`<ul class="log">${AUD.map(x=>`<li style="align-items:flex-start"><span><span class="act ${actCls(x.action)}">${esc(x.action)}</span> <b>${esc(x.name||x.u||'')}</b> <span class="hint">${x.role?esc(x.role==='gv'?'GVCN':rn(x.role)):''}</span>
+ <div class="bar" style="margin-top:10px"><button class="btn" id="lf-x">${ico('dl')}Xuất Excel</button>${AUD.length?`<label class="lvall"><input type="checkbox" id="lv-all"> Chọn tất cả đang hiện</label><button class="btn warn" id="lv-del" disabled>Xoá mục đã chọn</button>`:''}<button class="btn warn" id="lv-wipe">Xoá toàn bộ lịch sử</button><span class="hint">${AUD.length} lượt${AUD.length>=500?' (hiện 500 lượt mới nhất, hãy thu hẹp ngày)':''}</span></div></div>
+ ${AUD.length?`<ul class="log">${AUD.map(x=>`<li style="align-items:flex-start"><input type="checkbox" class="lvck" data-lv="${x.id}" aria-label="Chọn dòng này" style="margin-top:4px"><span><span class="act ${actCls(x.action)}">${esc(x.action)}</span> <b>${esc(x.name||x.u||'')}</b> <span class="hint">${x.role?esc(x.role==='gv'?'GVCN':rn(x.role)):''}</span>
  ${x.target?`<br>${esc(x.target)}`:''}${x.info?` · <span class="hint">${esc(x.info)}</span>`:''}<br><span class="by">${hm(x.t)}</span>
  ${x.before||x.after?`<details class="more"><summary>Xem trước và sau</summary>${diffHtml(x.before,x.after)}</details>`:''}</span></li>`).join('')}</ul>`:'<div class="card empty" style="padding:22px"><p style="margin:0">Không có thao tác nào trong khoảng này.</p></div>'}
- <p class="hint">Nhật kí này chỉ giáo viên chủ nhiệm xem được. Không ai sửa hay xoá được, kể cả giáo viên chủ nhiệm.</p>`}
+ <p class="hint">Nhật kí này chỉ giáo viên chủ nhiệm xem và xoá được. Cán bộ lớp, học sinh không sửa hay xoá được. Mỗi lần xoá, sổ để lại một dòng "Xoá lịch sử" ghi số dòng đã xoá. Nên bấm Xuất Excel để lưu trước khi xoá.</p>`}
 function bLv(M){if(!AUD)return;
+ const cks=()=>[...M.querySelectorAll('[data-lv]')],picked=()=>cks().filter(c=>c.checked).map(c=>+c.dataset.lv),del=M.querySelector('#lv-del'),all=M.querySelector('#lv-all');
+ const upd=()=>{const n=picked().length;if(del){del.disabled=!n;del.textContent=n?`Xoá ${n} mục đã chọn`:'Xoá mục đã chọn'}if(all){all.checked=n&&n===cks().length;all.indeterminate=n>0&&n<cks().length}};
+ M.querySelector('.log')?.addEventListener('change',e=>{if(e.target.dataset.lv)upd()});
+ all&&(all.onchange=()=>{cks().forEach(c=>c.checked=all.checked);upd()});
+ const done=n=>{$('#layer').innerHTML='';AUD=null;render();toast(`Đã xoá ${n} dòng lịch sử`)};
+ del&&(del.onclick=()=>{const ids=picked();if(!ids.length)return;modal(`<h3>Xoá ${ids.length} dòng lịch sử?</h3><p style="margin:0">Các dòng đã chọn sẽ bị xoá hẳn, không khôi phục được.</p><p class="neg" id="lverr" style="margin:8px 0 0;min-height:1.2em"></p><div class="bar"><button class="btn pri warnbg" id="lvok">Xoá</button></div>`,ov=>{
+  ov.querySelector('#lvok').onclick=async e=>{e.target.disabled=true;try{const r=await api('delAudit',token,ids,false,null);done(r.n)}catch(err){e.target.disabled=false;ov.querySelector('#lverr').textContent=err.message}}})});
+ M.querySelector('#lv-wipe').onclick=()=>modal(`<h3>Xoá toàn bộ lịch sử?</h3><p style="margin:0">Mọi dòng lịch sử, kể cả ngoài khoảng ngày đang lọc, sẽ bị xoá hẳn và không khôi phục được. Nhập mã PIN của thầy cô để xác nhận.</p>
+  <label class="f" style="margin-top:10px">Mã PIN<input type="password" id="lvpin" inputmode="numeric" maxlength="8" autocomplete="current-password" style="width:100%"></label><p class="neg" id="lverr" style="margin:8px 0 0;min-height:1.2em"></p><div class="bar"><button class="btn pri warnbg" id="lvok">Xoá toàn bộ</button></div>`,ov=>{
+  const pin=ov.querySelector('#lvpin');pin.focus();
+  ov.querySelector('#lvok').onclick=async e=>{if(!pin.value.trim()){ov.querySelector('#lverr').textContent='Hãy nhập mã PIN';return}e.target.disabled=true;try{const r=await api('delAudit',token,null,true,pin.value.trim());done(r.n)}catch(err){e.target.disabled=false;ov.querySelector('#lverr').textContent=err.message}}});
  const set=(k,v)=>{AF[k]=v;AUD=null;render()};
  M.querySelector('#lf-from').onchange=e=>set('from',e.target.value);M.querySelector('#lf-to').onchange=e=>set('to',e.target.value);
  M.querySelector('#lf-u').onchange=e=>set('u',e.target.value);M.querySelector('#lf-act').onchange=e=>set('act',e.target.value);

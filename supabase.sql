@@ -75,7 +75,11 @@ create table if not exists audit (
 );
 create index if not exists audit_t_idx on audit (t desc);
 create or replace function _audit_lock() returns trigger language plpgsql as
-$$ begin raise exception 'Nhật kí lưu vết không được sửa hay xoá'; end $$;
+$$ begin
+  -- chỉ hàm del_audit (GVCN) bật cờ này trong giao dịch của nó; mọi đường khác vẫn bị chặn
+  if tg_op = 'DELETE' and current_setting('snn.audit_del', true) = 'on' then return old; end if;
+  raise exception 'Nhật kí lưu vết không được sửa hay xoá';
+end $$;
 drop trigger if exists audit_lock on audit;
 create trigger audit_lock before update or delete on audit for each row execute function _audit_lock();
 drop trigger if exists audit_lock_tr on audit;
@@ -628,6 +632,23 @@ begin
            order by t desc limit 500) x);
 end $$;
 
+-- Xoá lịch sử: chỉ GVCN. p_all = xoá toàn bộ (phải nhập lại mã PIN). Sau khi xoá để lại một dòng ghi lại việc xoá.
+create or replace function del_audit(tok uuid, p_ids bigint[], p_all boolean, p_pin text) returns json
+language plpgsql security definer set search_path = public, extensions as $$
+declare a accounts := _auth(tok, true); n int;
+begin
+  if coalesce(p_all, false) then
+    if a.pin_hash <> crypt(coalesce(p_pin, ''), a.pin_hash) then raise exception 'Mã PIN không đúng'; end if;
+  elsif coalesce(cardinality(p_ids), 0) = 0 then raise exception 'Chưa chọn dòng nào';
+  end if;
+  perform set_config('snn.audit_del', 'on', true);
+  if coalesce(p_all, false) then delete from audit where true; else delete from audit where id = any(p_ids); end if;
+  get diagnostics n = row_count;
+  perform set_config('snn.audit_del', 'off', true);
+  perform _log(a, 'Xoá lịch sử', null, case when coalesce(p_all, false) then 'Xoá toàn bộ, ' else 'Xoá ' end || n || ' dòng', null, null);
+  return json_build_object('n', n);
+end $$;
+
 -- Rút ngắn các phiên cán bộ lớp đang có xuống tối đa 7 ngày
 update sessions s set exp = least(s.exp, now() + interval '7 days')
  where exists (select 1 from accounts a where a.u = s.u and a.role <> 'gv');
@@ -643,6 +664,6 @@ do $$ declare f record; begin
   end loop;
   if exists (select 1 from pg_roles where rolname = 'anon') then
     execute 'revoke all on all tables in schema public from anon, authenticated';
-    execute 'grant execute on function needs_setup(), init_gvcn(text,text,text), login(text,text), logout(uuid), boot(uuid), add_entries(uuid,date,int[],text,text), update_entry(uuid,uuid,text,text), del_entry(uuid,uuid), add_students(uuid,text[]), update_student(uuid,int,text,boolean,int), list_accounts(uuid), save_account(uuid,text,text,text,boolean,text,int), save_settings(uuid,jsonb,jsonb), list_audit(uuid,date,date,text,text), hs_make_pins(uuid,int[]), hs_set(uuid,int,boolean), save_student_info(uuid,int,jsonb), import_student_info(uuid,jsonb), get_photos(uuid,int[]), set_photo(uuid,int,text), change_pin(uuid,text,text) to anon, authenticated';
+    execute 'grant execute on function needs_setup(), init_gvcn(text,text,text), login(text,text), logout(uuid), boot(uuid), add_entries(uuid,date,int[],text,text), update_entry(uuid,uuid,text,text), del_entry(uuid,uuid), add_students(uuid,text[]), update_student(uuid,int,text,boolean,int), list_accounts(uuid), save_account(uuid,text,text,text,boolean,text,int), save_settings(uuid,jsonb,jsonb), list_audit(uuid,date,date,text,text), hs_make_pins(uuid,int[]), hs_set(uuid,int,boolean), save_student_info(uuid,int,jsonb), import_student_info(uuid,jsonb), get_photos(uuid,int[]), set_photo(uuid,int,text), change_pin(uuid,text,text), del_audit(uuid,bigint[],boolean,text) to anon, authenticated';
   end if;
 end $$;
