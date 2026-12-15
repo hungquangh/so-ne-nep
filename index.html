@@ -68,7 +68,8 @@ h3{font-size:14.5px;margin:0 0 4px}
 .btn:disabled{opacity:.5;cursor:default}
 .btn.pri{background:linear-gradient(135deg,var(--tim),var(--tim2));border-color:transparent;color:#fff;font-weight:600;box-shadow:0 6px 16px rgba(31,107,80,.28)}
 .btn.sm{min-height:36px;padding:5px 12px;font-size:14px;border-radius:10px}
-.btn.warn{color:var(--red)}.btn.warnbg{background:var(--red);border-color:var(--red);color:#fff}.lvall{display:flex;align-items:center;gap:6px;min-height:40px;font-size:14px}
+.btn.warn{color:var(--red)}.hkbox{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-top:12px}.hkbox>div{display:flex;flex-direction:column;gap:3px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--bg,#f6f3ea)}.hkbox>div:nth-child(2){border-left:4px solid var(--blu)}.hkbox>div:first-child{border-left:4px solid var(--grn)}.hkbox span{font-size:14px;color:var(--mut)}
+.hkt{display:inline-block;padding:2px 8px;border-radius:8px;font-size:12.5px;font-weight:600}.hkt.h1{background:var(--timbg);color:var(--tim)}.hkt.h2{background:#e2ecf8;color:#1f4778}.btn.warnbg{background:var(--red);border-color:var(--red);color:#fff}.lvall{display:flex;align-items:center;gap:6px;min-height:40px;font-size:14px}
 input[type=text],input[type=number],input[type=date],input[type=search],input[type=password],select,textarea{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:10px 14px;min-height:46px;font-size:16px;transition:border-color .15s,box-shadow .15s}
 input:focus,select:focus,textarea:focus{outline:none;border-color:var(--tim2);box-shadow:0 0 0 4px var(--timbg)}
 .banner{background:var(--redbg);color:var(--red);border-radius:12px;padding:12px 16px;margin-bottom:14px;font-size:14px}
@@ -418,7 +419,18 @@ function scoreWeeks(ws){
  const o={};for(const s of roster(true)){const sc=per.reduce((t,p)=>t+C().base+(p[s.id]?.sum||0),0)/per.length;const a=tot[s.id]||{v:0,minus:0,plus:0,worst:0};let r=rate(sc);const cut=C().hard>0&&a.worst<=-C().hard&&r===0;if(cut)r=1;o[s.id]={...a,score:rnd(sc),r,cut}}
  return o}
 const scoreRange=(a,b)=>scoreWeeks(weeksIn(a,b));
-const hkScore=n=>scoreRange(...hkRange(n));
+/* học kì theo tuần: mọi tuần có số; tuần thuộc HK II nếu ngày bắt đầu tuần từ ngày bắt đầu HK II trở đi */
+const h2c=c=>c.hk2d||`${c.sy+1}-${pad((c.hk2||[1])[0])}-01`;
+const yEnd=c=>{const l=(c.hk2||[5])[(c.hk2||[5]).length-1]||5;return`${c.sy+1}-${pad(l)}-${pad(new Date(c.sy+1,l,0).getDate())}`};
+function allWk(c){const L=CWK(c);if(L.length)return L.map(w=>({a:w.a,b:w.b,n:+w.n||null})).filter(w=>w.n);const o=[];for(let m=w1c(c);m<=yEnd(c)&&o.length<70;m=addD(m,7)){const n=wnumMon(m,c);if(n)o.push({a:m,b:addD(m,6),n})}return o}
+const hkW=(n,c)=>{const h=h2c(c);return allWk(c).filter(w=>n===1?w.a<h:w.a>=h)};
+function hkWeeks(n){const f=firstDay();if(!f)return[];return hkW(n,C()).filter(w=>w.a<=TODAY&&w.b>=f).map(w=>[w.a,w.b])}
+const hkSpan=n=>{const W=hkW(n,C());return W.length?[W[0].a,W[W.length-1].b]:hkRange(n)};
+const hkScore=n=>scoreWeeks(hkWeeks(n));
+function hkDesc(n,c){const W=hkW(n,c),O=hkW(3-n,c),h=h2c(c),mo=w=>+w.a.slice(5,7);
+ const ms=W.length?[...new Set(W.map(mo))]:((n===1?c.hk1:c.hk2)||[]),both=new Set(O.map(mo));
+ const mt=ms.map(m=>W.length&&both.has(m)?(n===1?`${m} (đến ${dm(addD(h,-1))})`:`${m} (từ ${dm(h)})`):String(m));
+ return{m:'Tháng '+mt.join(', '),w:W.length?`Tuần ${W[0].n} – ${W[W.length-1].n} (${W.length} tuần, ${dm(W[0].a)} – ${dmy(W[W.length-1].b)})`:'Chưa có tuần nào'}}
 function summarize(){
  const t=rp.type;let from,to,rows={},label,note='',ws=[];
  if(t==='week'||t==='month'){
@@ -427,10 +439,10 @@ function summarize(){
   label=t==='week'?`${wnum(from)?'Tuần '+wnum(from):isOff(from)?(CWK(C()).length?'Ngoài các tuần đã đặt':'Tuần nghỉ'):'Tuần'} (${dm(from)} – ${dmy(to)})`:`Tháng ${+rp.a.slice(5,7)}/${rp.a.slice(0,4)}`;
   note=t==='week'?`${isOff(from)&&CWK(C()).length?'Những ngày này không thuộc tuần nào đã đặt nên không tính vào điểm tháng, học kì. ':''}Điểm tuần = ${C().base} + điểm cộng − điểm trừ.`:(ws.length?`Điểm tháng = trung bình ${ws.length} tuần (tuần tính vào tháng chứa ngày bắt đầu tuần).`:'Tháng này chưa có tuần nào được ghi sổ.');
  }else if(t==='hk1'||t==='hk2'){
-  const n=t==='hk1'?1:2;[from,to]=hkRange(n);ws=weeksIn(from,to);rows=scoreWeeks(ws)||{};label=`Học kì ${n===1?'I':'II'} (${C().sy}–${C().sy+1})`;
-  note=ws.length?`Điểm học kì = trung bình ${ws.length} tuần đã ghi sổ trong học kì.`:'Học kì này chưa bắt đầu hoặc chưa có dữ liệu.';
+  const n=t==='hk1'?1:2;[from,to]=hkSpan(n);ws=hkWeeks(n);rows=scoreWeeks(ws)||{};label=`Học kì ${n===1?'I':'II'} (${C().sy}–${C().sy+1})`;const hd=hkDesc(n,C());
+  note=ws.length?`Học kì ${n===1?'I':'II'} gồm ${hd.m.toLowerCase()}; ${hd.w.toLowerCase()}. Điểm học kì = trung bình ${ws.length} tuần đã ghi sổ trong học kì.`:'Học kì này chưa bắt đầu hoặc chưa có dữ liệu.';
  }else{
-  const h1=hkScore(1),h2=hkScore(2);from=hkRange(1)[0];to=hkRange(2)[1];label=`Cả năm học ${C().sy}–${C().sy+1}`;const sm=sumBy(ents(from,to));
+  const h1=hkScore(1),h2=hkScore(2);from=hkSpan(1)[0];to=hkSpan(2)[1];label=`Cả năm học ${C().sy}–${C().sy+1}`;const sm=sumBy(ents(from,to));
   for(const s of roster(true)){const a=sm[s.id]||{v:0,minus:0,plus:0};const x1=h1?.[s.id],x2=h2?.[s.id];
    if(x1&&x2)rows[s.id]={...a,score:rnd((x1.score+2*x2.score)/3),r:yearRate(x1.r,x2.r),h1:x1.r,h2:x2.r};else if(x1)rows[s.id]={...a,score:x1.score,r:x1.r,h1:x1.r,tam:1}}
   note=h2?'Xếp loại cả năm theo Thông tư 22/2021: dựa vào kết quả HK II và sự tiến bộ so với HK I. Điểm năm = (HK I + 2 × HK II) / 3.':'Học kì II chưa bắt đầu: kết quả cả năm đang tạm tính theo HK I.';
@@ -675,8 +687,9 @@ function vCd(){const c=C();
  <p class="hint" style="margin:8px 0 0">Gõ số tuần hiện tại là trang tự tính ngày bắt đầu tuần 1. Tuần nghỉ: chọn một ngày bất kì trong tuần đó rồi bấm Thêm.</p><div class="chips" id="s-offs" style="margin-top:10px"></div></div>
  <div id="wk-own"><p class="hint" style="margin-top:0">Mỗi dòng là một tuần: số tuần, ngày bắt đầu, ngày kết thúc, đặt tuỳ ý theo kế hoạch nhà trường (không cần bắt đầu từ thứ Hai, tuần dài ngắn tuỳ ý). Ngày không nằm trong tuần nào thì coi như nghỉ, không tính điểm trung bình.</p>
  <div class="wkt" id="s-wk"></div><div class="bar" style="margin-top:10px"><button type="button" class="btn" id="s-wkadd">+ Thêm tuần</button><button type="button" class="btn" id="s-wkfill">Lấy theo lịch tự động</button></div></div>
- <div class="form" style="margin-top:12px"><label class="f">Ngày bắt đầu học kì II<input type="date" id="s-hk2d" value="${c.hk2d||''}"></label></div><p class="hint" style="margin:6px 0 0">Để trống thì chia học kì theo tháng. Tuần thuộc học kì chứa ngày bắt đầu của tuần.</p>
- <details class="more" open><summary>Xem trước các tuần</summary><div class="scroll" style="max-height:320px;margin-top:8px"><table><thead><tr><th class="n">Tuần</th><th>Từ ngày – đến ngày</th><th>Học kì</th></tr></thead><tbody id="s-wprev"></tbody></table></div></details></div>
+ <h3 style="margin:16px 0 8px">Chia học kì</h3><div class="form"><label class="f">Học kì II bắt đầu từ tuần số<input type="number" id="s-hk2w" min="1" max="60" value="${hkW(2,c)[0]?.n??''}"></label><label class="f">Ngày bắt đầu học kì II<input type="date" id="s-hk2d" value="${c.hk2d||''}"></label></div><p class="hint" style="margin:6px 0 0">Gõ số tuần là trang tự điền ngày bắt đầu học kì II. Để trống ngày thì chia theo tháng ở phần Thông tin lớp. Một tuần thuộc học kì chứa ngày bắt đầu của tuần đó.</p>
+ <div class="hkbox" id="s-hksum"></div>
+ <details class="more" open><summary>Xem trước các tuần</summary><div class="scroll" style="max-height:320px;margin-top:8px"><table><thead><tr><th class="n">Tuần</th><th>Từ ngày – đến ngày</th><th>Tháng</th><th>Học kì</th></tr></thead><tbody id="s-wprev"></tbody></table></div></details></div>
  <div class="card"><h2 style="margin-top:0">Thang điểm và xếp loại</h2><p class="hint">Theo quy định chấm thi đua của trường: điểm tuần = điểm gốc + điểm cộng − điểm trừ; điểm tháng, học kì là trung bình các tuần. Mức xếp loại học sinh là quy đổi của sổ, sửa được.</p><div class="form">
  <label class="f">Điểm gốc mỗi tuần<input type="number" id="s-base" value="${c.base}"></label><label class="f">Điểm tối đa mỗi tuần<input type="number" id="s-max" value="${c.max||0}"></label>
  <label class="f">Tốt từ<input type="number" id="s-t0" value="${c.t[0]}" step="0.5"></label><label class="f">Khá từ<input type="number" id="s-t1" value="${c.t[1]}" step="0.5"></label><label class="f">Đạt từ<input type="number" id="s-t2" value="${c.t[2]}" step="0.5"></label>
@@ -700,9 +713,10 @@ function bCd(M){
   const ns=v.map(w=>w.n);if(new Set(ns).size<ns.length)return'Có hai tuần trùng số';return''};
  const wkMode=()=>{CW.wkm=M.querySelector('[name=wkm]:checked').value==='1';M.querySelector('#wk-auto').hidden=CW.wkm;M.querySelector('#wk-own').hidden=!CW.wkm;wprev()};
  const wc=()=>({...C(),wkm:CW.wkm,wk:CW.wk,w1:M.querySelector('#s-w1').value,off:CW.off,hk2d:M.querySelector('#s-hk2d').value,hk1:[...new Set(M.querySelector('#s-hk1').value.split(/[^0-9]+/).map(Number).filter(m=>m>=1&&m<=12))],hk2:[...new Set(M.querySelector('#s-hk2').value.split(/[^0-9]+/).map(Number).filter(m=>m>=1&&m<=12))],sy:+M.querySelector('#s-sy').value||C().sy});
- const wprev=()=>{const c=wc();if(CW.wkm){const L=CWK(c),h2=c.hk2d||`${c.sy+1}-${pad((c.hk2||[1])[0])}-01`;M.querySelector('#s-wprev').innerHTML=L.length?L.map(w=>{const cur=TODAY>=w.a&&TODAY<=w.b;return`<tr${cur?' style="font-weight:700"':''}><td class="n">${w.n??''}</td><td>${dm(w.a)} – ${dmy(w.b)}${cur?' <span class="act">tuần này</span>':''}</td><td>${w.a>=h2?'HK II':'HK I'}</td></tr>`}).join(''):'<tr><td colspan="3" class="hint">Chưa có tuần nào.</td></tr>';return}
+ const hksum=c=>{const a=hkDesc(1,c),b=hkDesc(2,c);M.querySelector('#s-hksum').innerHTML=`<div><b>Học kì I</b><span>${a.m}</span><span>${a.w}</span></div><div><b>Học kì II</b><span>${b.m}</span><span>${b.w}</span></div>`;const iw=M.querySelector('#s-hk2w');if(document.activeElement!==iw)iw.value=hkW(2,c)[0]?.n??''};
+ const wprev=()=>{const c=wc();hksum(c);if(CW.wkm){const L=CWK(c),h2=c.hk2d||`${c.sy+1}-${pad((c.hk2||[1])[0])}-01`;M.querySelector('#s-wprev').innerHTML=L.length?L.map(w=>{const cur=TODAY>=w.a&&TODAY<=w.b;return`<tr${cur?' style="font-weight:700"':''}><td class="n">${w.n??''}</td><td>${dm(w.a)} – ${dmy(w.b)}${cur?' <span class="act">tuần này</span>':''}</td><td>${+w.a.slice(5,7)}</td><td><span class="hkt h${w.a>=h2?2:1}">${w.a>=h2?'HK II':'HK I'}</span></td></tr>`}).join(''):'<tr><td colspan="4" class="hint">Chưa có tuần nào.</td></tr>';return}
   const s0=w1c(c),l2=(c.hk2||[5])[c.hk2.length-1]||5,end=`${c.sy+1}-${pad(l2)}-${pad(new Date(c.sy+1,l2,0).getDate())}`,h2=c.hk2d||`${c.sy+1}-${pad((c.hk2||[1])[0])}-01`,rows=[];
-  for(let m=s0;m<=end&&rows.length<70;m=addD(m,7)){const n=wnumMon(m,c),cur=m===weekRange(TODAY)[0];rows.push(`<tr${cur?' style="font-weight:700"':''}><td class="n">${n??'<span class="hint">nghỉ</span>'}</td><td>${dm(m)} – ${dmy(addD(m,6))}${cur?' <span class="act">tuần này</span>':''}</td><td>${n?(m>=weekRange(h2)[0]?'HK II':'HK I'):'<span class="neg">Tuần nghỉ</span>'}</td></tr>`)}
+  for(let m=s0;m<=end&&rows.length<70;m=addD(m,7)){const n=wnumMon(m,c),cur=m===weekRange(TODAY)[0];rows.push(`<tr${cur?' style="font-weight:700"':''}><td class="n">${n??'<span class="hint">nghỉ</span>'}</td><td>${dm(m)} – ${dmy(addD(m,6))}${cur?' <span class="act">tuần này</span>':''}</td><td>${+m.slice(5,7)}</td><td>${n?`<span class="hkt h${m>=h2?2:1}">${m>=h2?'HK II':'HK I'}</span>`:'<span class="neg">Tuần nghỉ</span>'}</td></tr>`)}
   M.querySelector('#s-wprev').innerHTML=rows.join('');
   M.querySelector('#s-offs').innerHTML=CW.off.length?CW.off.slice().sort().map(d=>`<button type="button" class="chip v" data-offx="${d}">Nghỉ tuần ${dm(d)} – ${dm(addD(d,6))}<b>×</b></button>`).join(''):'<span class="hint">Chưa có tuần nghỉ nào.</span>'};
  ['#s-w1','#s-hk2d','#s-hk1','#s-hk2','#s-sy'].forEach(q=>M.querySelector(q).addEventListener('change',wprev));
@@ -720,6 +734,7 @@ function bCd(M){
  M.querySelector('#s-wset').onclick=()=>{const n=+M.querySelector('#s-wnow').value;if(!(n>=1)){toast('Nhập số tuần');return}CW.anchor=n;anchor()};
  M.querySelector('#s-w1').addEventListener('input',()=>{CW.anchor=null;M.querySelector('#s-wnow').value=wnumMon(TODAY,wc())??''});
  M.querySelector('#s-wnow').addEventListener('change',()=>{const n=+M.querySelector('#s-wnow').value;if(n>=1){CW.anchor=n;anchor()}});
+ M.querySelector('#s-hk2w').addEventListener('change',e=>{const n=+e.target.value;if(!(n>=1))return;const w=allWk(wc()).find(x=>x.n===n);if(!w){toast(`Không có tuần ${n} trong lịch tuần`);return}M.querySelector('#s-hk2d').value=w.a;wprev();toast(`Học kì II bắt đầu từ ${dmy(w.a)} (tuần ${n}). Bấm Lưu cài đặt để áp dụng`)});
  wkDraw();wkMode();
  const cats=M.querySelector('#cats');cats.onclick=e=>{const b=e.target.closest('[data-rc]');b&&b.parentElement.remove()};
  const addRow=p=>{cats.insertAdjacentHTML('beforeend',catRow({id:'C'+Date.now().toString(36),g:p<0?'Vi phạm khác':'Điểm cộng',n:'',p}));cats.lastElementChild.querySelectorAll('input')[1].focus()};
