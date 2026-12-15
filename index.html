@@ -278,7 +278,7 @@ async function shrinkPhoto(file){const url=URL.createObjectURL(file);try{
  for(const q of[.82,.7,.55,.4]){let d=c.toDataURL('image/webp',q);if(!d.startsWith('data:image/webp'))d=c.toDataURL('image/jpeg',q);if(d.length<55000)return d}
  throw new Error('Ảnh quá lớn')}finally{URL.revokeObjectURL(url)}}
 function photoModal(id){const s=D.students.find(x=>x.id===id);
- modal(`<h3>Ảnh đại diện: ${esc(s.name)}</h3><div class="bar" style="margin:12px 0">${avHTML(s,'','big')}<div class="hint" style="flex:1;min-width:180px">Chọn một ảnh rõ mặt. Ảnh được cắt vuông và thu nhỏ ngay trên máy trước khi lưu. Chỉ giáo viên chủ nhiệm đổi được ảnh.</div></div>
+ modal(`<h3>Ảnh đại diện: ${esc(s.name)}</h3><div class="bar" style="margin:12px 0">${avHTML(s,'','big')}<div class="hint" style="flex:1;min-width:180px">Chọn một ảnh rõ mặt. Ảnh được cắt vuông và thu nhỏ ngay trên máy trước khi lưu. ${isHS()?'Hãy dùng ảnh thật của em, rõ mặt. Giáo viên chủ nhiệm thấy mỗi lần em đổi ảnh.':'Học sinh cũng tự đổi được ảnh của mình nếu thầy cô bật ở Cài đặt.'}</div></div>
  <div class="bar"><button class="btn pri" id="ph-pick">Chọn ảnh</button>${s.pv>0&&PH[id]?'<button class="btn warn" id="ph-del">Xoá ảnh</button>':''}</div>`,ov=>{
   const save=async(d,b)=>{b.disabled=true;try{const r=await api('setPhoto',token,id,d);s.pv=r.pv;phSet(id,r.pv,d);$('#layer').innerHTML='';render();toast(d?'Đã lưu ảnh':'Đã xoá ảnh')}catch(e){b.disabled=false;toast(e.message)}};
   ov.querySelector('#ph-pick').onclick=async e=>{const b=e.currentTarget,f=await pickFile();if(!f)return;try{save(await shrinkPhoto(f),b)}catch(err){toast(err.message)}};
@@ -309,6 +309,7 @@ const API={
  saveInfo:(t,id,info)=>rpc('save_student_info',{tok:t,p_id:Number(id),p_info:info}),
  importInfo:(t,rows)=>rpc('import_student_info',{tok:t,p_rows:rows}),
  hsSet:(t,id,on)=>rpc('hs_set',{tok:t,p_id:Number(id),p_on:on}),
+ changePin:(t,o,n)=>rpc('change_pin',{tok:t,p_old:o,p_new:n}),
  listAudit:(t,f)=>rpc('list_audit',{tok:t,p_from:f.from||null,p_to:f.to||null,p_u:f.u||'',p_act:f.act||''}),
  listAccounts:t=>rpc('list_accounts',{tok:t}),
  saveAccount:(t,a)=>rpc('save_account',{tok:t,p_u:a.u,p_pin:a.pin||null,p_name:a.name||null,p_on:a.on===undefined?null:a.on,p_role:a.role||null,p_to:a.to===undefined?null:(Number(a.to)||0)}),
@@ -334,6 +335,20 @@ async function install(){
  ${isIOS()?`<p class="hint" style="margin:0 0 6px">Trên iPhone, iPad (dùng Safari):</p><ol style="list-style:none;padding:0;margin:0">${step(1,'Mở trang này bằng <b>Safari</b>.')}${step(2,'Bấm nút <b>Chia sẻ</b> (ô vuông có mũi tên lên) ở thanh dưới.')}${step(3,'Kéo xuống, chọn <b>Thêm vào MH chính</b>.')}${step(4,'Bấm <b>Thêm</b>. Biểu tượng Sổ nề nếp sẽ hiện trên màn hình.')}</ol>`
  :`<p class="hint" style="margin:0 0 6px">Trên điện thoại Android (Chrome) hoặc máy tính (Chrome, Edge):</p><ol style="list-style:none;padding:0;margin:0">${step(1,'Bấm nút <b>⋮</b> (ba chấm) ở góc trên trình duyệt.')}${step(2,'Chọn <b>Cài đặt ứng dụng</b> hoặc <b>Thêm vào màn hình chính</b>.')}${step(3,'Bấm <b>Cài đặt</b>. Ứng dụng sẽ mở riêng như một app.')}</ol><p class="hint">Trên máy tính, có thể bấm biểu tượng cài đặt ở cuối thanh địa chỉ.</p>`}`)}
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+
+function myPin(){const mn=isGV()?6:4;
+ modal(`<h3>Đổi mã PIN của tôi</h3><p class="hint" style="margin:0 0 6px">Mã PIN mới gồm ${mn}–8 chữ số. Quên mã thì nhờ giáo viên chủ nhiệm cấp lại.</p>
+ <label class="f">Mã PIN đang dùng<input type="password" id="op" inputmode="numeric" maxlength="8" autocomplete="current-password" style="width:100%"></label>
+ <label class="f" style="margin-top:10px">Mã PIN mới<input type="password" id="np1" inputmode="numeric" maxlength="8" autocomplete="new-password" style="width:100%"></label>
+ <label class="f" style="margin-top:10px">Nhập lại mã PIN mới<input type="password" id="np2" inputmode="numeric" maxlength="8" autocomplete="new-password" style="width:100%"></label>
+ <p class="neg" id="nperr" style="margin:8px 0 0;min-height:1.2em"></p><div class="bar"><button class="btn pri" id="okp">Đổi mã PIN</button></div>`,ov=>{
+  const g=i=>ov.querySelector(i).value.trim(),er=ov.querySelector('#nperr');ov.querySelector('#op').focus();
+  ov.querySelector('#okp').onclick=async e=>{const o=g('#op'),a=g('#np1'),b=g('#np2');
+   if(!o){er.textContent='Hãy nhập mã PIN đang dùng';return}
+   if(!new RegExp(`^[0-9]{${mn},8}$`).test(a)){er.textContent=`Mã PIN mới gồm ${mn}–8 chữ số`;return}
+   if(a!==b){er.textContent='Hai lần nhập mã mới không khớp';return}
+   if(a===o){er.textContent='Mã mới phải khác mã đang dùng';return}
+   e.target.disabled=true;try{await api('changePin',token,o,a);$('#layer').innerHTML='';toast('Đã đổi mã PIN. Lần sau đăng nhập bằng mã mới')}catch(err){e.target.disabled=false;er.textContent=err.message}}})}
 
 /* ---------- đăng nhập ---------- */
 const LOGO='<div class="logo"><img src="icon-192.png" alt=""><div><b>Sổ nề nếp</b><span>Lớp chủ nhiệm</span></div></div>';
@@ -415,8 +430,8 @@ function render(){
  if(!D)return;
  document.body.classList.remove('guest');
  $('#cls').textContent=C().cls;$('#sy').textContent=`Năm học ${C().sy}–${C().sy+1}`+(isHS()?'':` · ${roster().length} HS`);document.title=`${C().cls} · Sổ nề nếp`;
- $('#who').innerHTML=`<div class="av">${esc(initials(D.me.name))}</div><div class="who"><b>${esc(D.me.name)}</b><span>${esc(roleName(D.me.role,D.me.to))}</span></div><button class="ib" data-inst ${standalone()?'hidden':''} title="Cài ứng dụng" aria-label="Cài ứng dụng">${ico('app')}</button><button class="ib" id="rf" title="Tải lại dữ liệu" aria-label="Tải lại dữ liệu">${ico('rf')}</button><button class="ib" id="lo" title="Đăng xuất" aria-label="Đăng xuất">${ico('lo')}</button>`;
- $('#lo').onclick=async()=>{try{await api('logout',token)}catch(e){}out()};$('#rf').onclick=()=>{AUD=null;ACC=null;load()};
+ $('#who').innerHTML=`<div class="av">${esc(initials(D.me.name))}</div><div class="who"><b>${esc(D.me.name)}</b><span>${esc(roleName(D.me.role,D.me.to))}</span></div><button class="ib" data-inst ${standalone()?'hidden':''} title="Cài ứng dụng" aria-label="Cài ứng dụng">${ico('app')}</button><button class="ib" id="cpin" title="Đổi mã PIN của tôi" aria-label="Đổi mã PIN của tôi">${ico('tkh')}</button><button class="ib" id="rf" title="Tải lại dữ liệu" aria-label="Tải lại dữ liệu">${ico('rf')}</button><button class="ib" id="lo" title="Đăng xuất" aria-label="Đăng xuất">${ico('lo')}</button>`;
+ $('#lo').onclick=async()=>{try{await api('logout',token)}catch(e){}out()};$('#cpin').onclick=myPin;$('#rf').onclick=()=>{AUD=null;ACC=null;load()};
  const T=isHS()?[['me','Kết quả của em']]:[['ghi','Ghi nhận'],...(cbTypes().length?[['tk','Tổng kết']]:[]),...(isGV()?[['hs','Học sinh'],['tkh','Tài khoản'],['lv','Lịch sử'],['cd','Cài đặt']]:[])];
  if(!T.some(x=>x[0]===tab))tab=T[0][0];
  const nav=$('#tabs');nav.hidden=false;nav.innerHTML=T.map(([k,l])=>`<button data-t="${k}" aria-current="${k===tab}">${ico(k)}<span>${l}</span></button>`).join('');
@@ -561,7 +576,7 @@ function vMe(){
  const id=D.students[0].id,R=summarize(),r=R.rows[id],E=ents(R.from,R.to).filter(e=>e.s===id).sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:b.t-a.t);
  const T={week:'Tuần',month:'Tháng',hk1:'Học kì I',hk2:'Học kì II'},mv=rp.type==='week'||rp.type==='month';let parts='';
  if(r&&rp.type!=='week'){const ms=rp.type==='month'?weeksIn(R.from,R.to):hkMonths(rp.type==='hk1'?1:2);parts=`<h2>${rp.type==='month'?'Từng tuần':'Từng tháng'}</h2><div class="bar">${ms.map(([a,b])=>{const x=(rp.type==='month'?scoreWeeks([[a,b]]):scoreRange(a,b))?.[id];return x?`<span class="rt r${x.r}">${rp.type==='month'?'Tuần '+(wnum(a)??dm(a)):'Tháng '+(+a.slice(5,7))}: ${x.score}</span>`:''}).join('')}</div>`}
- return`<div class="bar" style="gap:14px">${avHTML(me,'','big')}<div style="flex:1;min-width:160px"><b style="font-size:18px">${esc(me.name)}</b><div class="hint">${esc(C().cls)} · Năm học ${C().sy}–${C().sy+1}</div></div></div>
+ return`<div class="bar" style="gap:14px">${avHTML(me,'','big')}<div style="flex:1;min-width:160px"><b style="font-size:18px">${esc(me.name)}</b><div class="hint">${esc(C().cls)} · Năm học ${C().sy}–${C().sy+1}</div><div class="bar" style="margin:8px 0 0">${C().hsanh!==false?`<button class="btn sm" data-myph>Đổi ảnh đại diện</button>`:''}<button class="btn sm" data-mypin>${ico('tkh')}Đổi mã PIN</button></div></div></div>
  <div class="bar"><div class="seg">${types.map(k=>`<button data-rt="${k}" aria-pressed="${rp.type===k}">${T[k]}</button>`).join('')}</div></div>
  <div class="bar">${mv?'<button class="btn" data-mv="-1" aria-label="Trước">‹</button>':''}<div class="datelbl" style="text-align:left;min-width:0">${esc(R.label)}</div>${mv?'<button class="btn" data-mv="1" aria-label="Sau">›</button>':''}</div>
  ${r?`<div class="mecard"><div><div class="hint">Điểm</div><div class="big">${r.score}</div></div><span class="rt r${r.r}">${RL[r.r]}${r.cut?' ↓':''}</span>
@@ -572,6 +587,8 @@ function vMe(){
 ${infoCard(D.students[0].info)}
  <p class="hint">Em chỉ xem được kết quả của chính mình. Thắc mắc về ghi nhận nào, em hỏi trực tiếp giáo viên chủ nhiệm.</p>`}
 function bMe(M){
+ M.querySelector('[data-mypin]')?.addEventListener('click',myPin);
+ M.querySelector('[data-myph]')?.addEventListener('click',()=>photoModal(D.students[0].id));
  M.querySelectorAll('[data-rt]').forEach(b=>b.onclick=()=>{rp.type=b.dataset.rt;render()});
  M.querySelectorAll('[data-mv]').forEach(b=>b.onclick=()=>{const n=+b.dataset.mv;if(rp.type==='week')rp.a=addD(rp.a,7*n);else{const d=pd(rp.a);d.setDate(1);d.setMonth(d.getMonth()+n);rp.a=ymd(d)}render()})}
 
@@ -635,7 +652,8 @@ const catRow=x=>`<div class="cat" data-id="${esc(x.id)}"><input type="text" list
 function vCd(){const c=C();
  return`<div class="card"><h2 style="margin-top:0">Thông tin lớp</h2><div class="form">
  <label class="f">Tên lớp<input type="text" id="s-cls" value="${esc(c.cls)}"></label><label class="f">Năm học bắt đầu<input type="number" id="s-sy" value="${c.sy}"></label>
- <label class="f">Tháng thuộc học kì I<input type="text" id="s-hk1" value="${c.hk1.join(', ')}"></label><label class="f">Tháng thuộc học kì II<input type="text" id="s-hk2" value="${c.hk2.join(', ')}"></label></div></div>
+ <label class="f">Tháng thuộc học kì I<input type="text" id="s-hk1" value="${c.hk1.join(', ')}"></label><label class="f">Tháng thuộc học kì II<input type="text" id="s-hk2" value="${c.hk2.join(', ')}"></label>
+ <label class="f" style="flex-direction:row;align-items:center;gap:8px;color:var(--ink);min-height:46px"><input type="checkbox" id="s-hsanh" ${c.hsanh!==false?'checked':''}> Cho học sinh tự đổi ảnh đại diện của mình</label></div></div>
  <div class="card"><h2 style="margin-top:0">Tuần học</h2><p class="hint" style="margin-top:0">Đánh số tuần cho khớp kế hoạch nhà trường. Tuần nghỉ (Tết, nghỉ giữa kì…) không được đánh số và không tính vào điểm trung bình tháng, học kì.</p>
  <div class="form"><label class="f">Ngày bắt đầu tuần 1<input type="date" id="s-w1" value="${w1()}"></label>
  <label class="f">Tuần này là tuần số<span style="display:flex;gap:8px"><input type="number" id="s-wnow" min="1" max="60" value="${wnum(TODAY)??''}"><button type="button" class="btn" id="s-wset">Áp dụng</button></span></label>
@@ -694,7 +712,7 @@ function bCd(M){
  const months=s=>[...new Set(s.split(/[^0-9]+/).map(Number).filter(m=>m>=1&&m<=12))];
  M.querySelector('#savecfg').onclick=async e=>{const v=id=>M.querySelector('#s-'+id).value,n=id=>+v(id);
   {const wn=+M.querySelector('#s-wnow').value;if(wn>=1&&wn!==wnumC(TODAY,wc())){CW.anchor=wn;anchor(1)}}
-  const cfg={cls:v('cls').trim()||'Lớp chủ nhiệm',sy:n('sy')||C().sy,base:n('base'),max:n('max')||0,hard:n('hard')||0,t:[n('t0'),n('t1'),n('t2')],hk1:months(v('hk1')),hk2:months(v('hk2')),w1:v('w1')||'',off:[...CW.off].sort(),hk2d:v('hk2d')||'',days:Math.max(0,n('days')),roles:Object.fromEntries([...M.querySelectorAll('[data-role]')].map(el=>[el.dataset.role,{...(el.querySelector('[data-ten]')?{ten:el.querySelector('[data-ten]').value.trim()}:{}),to:el.querySelector('[data-rto]').checked,phien:Math.min(90,Math.max(1,+el.querySelector('[data-phien]').value||7)),...(el.querySelector('[data-rdays]').value===''?{}:{days:Math.min(60,Math.max(0,+el.querySelector('[data-rdays]').value))}),g:el.querySelector('[data-all]').checked?['*']:[...el.querySelectorAll('[data-g]:checked')].map(x=>x.value),xem:el.querySelector('[data-xem]').value,sua:el.querySelector('[data-sua]').checked}]))};
+  const cfg={cls:v('cls').trim()||'Lớp chủ nhiệm',sy:n('sy')||C().sy,base:n('base'),max:n('max')||0,hard:n('hard')||0,t:[n('t0'),n('t1'),n('t2')],hk1:months(v('hk1')),hk2:months(v('hk2')),w1:v('w1')||'',hsanh:M.querySelector('#s-hsanh').checked,off:[...CW.off].sort(),hk2d:v('hk2d')||'',days:Math.max(0,n('days')),roles:Object.fromEntries([...M.querySelectorAll('[data-role]')].map(el=>[el.dataset.role,{...(el.querySelector('[data-ten]')?{ten:el.querySelector('[data-ten]').value.trim()}:{}),to:el.querySelector('[data-rto]').checked,phien:Math.min(90,Math.max(1,+el.querySelector('[data-phien]').value||7)),...(el.querySelector('[data-rdays]').value===''?{}:{days:Math.min(60,Math.max(0,+el.querySelector('[data-rdays]').value))}),g:el.querySelector('[data-all]').checked?['*']:[...el.querySelectorAll('[data-g]:checked')].map(x=>x.value),xem:el.querySelector('[data-xem]').value,sua:el.querySelector('[data-sua]').checked}]))};
   const list=[...cats.children].map(r=>{const i=r.querySelectorAll('input');return{id:r.dataset.id,g:i[0].value.trim(),n:i[1].value.trim(),p:+i[2].value}}).filter(x=>x.n&&x.p);
   if(!cfg.hk1.length||!cfg.hk2.length){toast('Hãy nhập các tháng của mỗi học kì');return}
   if(Object.values(cfg.roles).some(r=>'ten' in r&&!r.ten)){toast('Có vai trò chưa đặt tên');return}
@@ -741,7 +759,7 @@ function bAcc(M){if(!ACC)return;
 
 /* ---------- Lịch sử (GVCN) ---------- */
 let AUD=null,AF=null;
-const ACTS=['Cấp PIN học sinh','Sửa thông tin học sinh','Thêm ghi nhận','Sửa ghi nhận','Xoá ghi nhận','Thêm học sinh','Sửa học sinh','Tạo tài khoản','Sửa tài khoản','Sửa cài đặt','Sửa danh mục','Đăng nhập','Đăng nhập sai','Đăng nhập bị chặn','Tạo sổ'];
+const ACTS=['Tự đổi mã PIN','Cấp PIN học sinh','Sửa thông tin học sinh','Thêm ghi nhận','Sửa ghi nhận','Xoá ghi nhận','Thêm học sinh','Sửa học sinh','Tạo tài khoản','Sửa tài khoản','Sửa cài đặt','Sửa danh mục','Đăng nhập','Đăng nhập sai','Đăng nhập bị chặn','Tạo sổ'];
 const actCls=a=>/^Xoá/.test(a)?'del':/sai|chặn/.test(a)?'bad':/^(Thêm|Tạo)/.test(a)?'add':/^Sửa/.test(a)?'edit':'in';
 const hm=t=>{const d=new Date(t);return pad(d.getHours())+':'+pad(d.getMinutes())+' '+dmy(ymd(d))};
 const fv=v=>v==null||v===''?'—':typeof v==='boolean'?(v?'Có':'Không'):typeof v==='object'?JSON.stringify(v):String(v);
@@ -751,7 +769,7 @@ function diffHtml(b,a){
   for(const[k,y]of B)if(!A.has(k))o.push(['Bỏ',`${y.n} (${sg(y.p)})`]);
   return`<table class="diff">${o.slice(0,60).map(([k,v])=>`<tr><td>${k}</td><td>${esc(v)}</td></tr>`).join('')}${o.length>60?`<tr><td></td><td>… và ${o.length-60} thay đổi khác</td></tr>`:''}</table>`}
  const ks=[...new Set([...Object.keys(b||{}),...Object.keys(a||{})])].filter(k=>!(b&&a)||JSON.stringify(b[k])!==JSON.stringify(a[k])||Object.keys(b).length<=8);
- const RN=k=>({cls:'Tên lớp',sy:'Năm học',base:'Điểm gốc',max:'Điểm tối đa',hard:'Lỗi nặng',t:'Mức xếp loại',hk1:'Tháng HK I',hk2:'Tháng HK II',w1:'Ngày bắt đầu tuần 1',off:'Tuần nghỉ',hk2d:'Ngày bắt đầu HK II',days:'Ngày ghi lùi',roles:'Quyền vai trò'})[k]||k;
+ const RN=k=>({cls:'Tên lớp',sy:'Năm học',base:'Điểm gốc',max:'Điểm tối đa',hard:'Lỗi nặng',t:'Mức xếp loại',hk1:'Tháng HK I',hk2:'Tháng HK II',w1:'Ngày bắt đầu tuần 1',hsanh:'Học sinh tự đổi ảnh',off:'Tuần nghỉ',hk2d:'Ngày bắt đầu HK II',days:'Ngày ghi lùi',roles:'Quyền vai trò'})[k]||k;
  const val=(k,v)=>k==='off'&&Array.isArray(v)?(v.length?v.map(d=>dm(d)+'–'+dm(addD(d,6))).join(', '):'không'):(k==='w1'||k==='hk2d')&&v?dmy(v):k==='Vai trò'&&v?rn(v):k==='roles'&&v?Object.entries(v).map(([r,p])=>`${p.ten||rn(r)}: ${(p.g||[]).includes('*')?'tất cả':(p.g||[]).join(', ')}; xem ${p.xem}${p.sua?'; sửa của người khác':''}`).join(' | '):fv(v);
  return`<table class="diff"><tr><td></td><td><b>Trước</b></td><td><b>Sau</b></td></tr>${ks.map(k=>{const x=b?.[k],y=a?.[k],ch=b&&a&&JSON.stringify(x)!==JSON.stringify(y);return`<tr class="${ch?'chg':''}"><td>${esc(RN(k))}</td><td>${b?esc(val(k,x)):'—'}</td><td>${a?esc(val(k,y)):'—'}</td></tr>`}).join('')}</table>`}
 function vLv(){
